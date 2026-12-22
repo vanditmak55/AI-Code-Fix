@@ -32,13 +32,14 @@ def last_run(env):
 
 
 def chat(client, project, **body):
+    Path(server.os.environ["FAKE_CLI_LOGIN"]).write_text("yes")  # signed in, or the app refuses to start
     return client.stream(f"/api/projects/{project['id']}/chat", body)
 
 
 def test_state_shows_both_programs(client, cli):
     st = client.get("/api/state").json()["cli"]
-    assert st["codex"] == {"installed": True, "logged_in": False}
-    assert st["gemini"] == {"installed": True, "logged_in": None}, "no status command: unknown until a saved login is seen"
+    assert st["codex"] == {"installed": True, "logged_in": False, "source": None}
+    assert st["gemini"] == {"installed": True, "logged_in": None, "source": None}, "no status command: unknown until a saved login is seen"
     (cli / "gemini-creds.json").write_text("{}")
     assert client.get("/api/state?fresh=1").json()["cli"]["gemini"]["logged_in"] is True
 
@@ -46,7 +47,7 @@ def test_state_shows_both_programs(client, cli):
 def test_not_installed_is_said_plainly(client, env, monkeypatch):
     monkeypatch.setenv("ACF_CODEX_BIN", "codex-that-is-not-installed")
     server._CLI_CACHE.clear()
-    assert client.get("/api/state").json()["cli"]["codex"] == {"installed": False, "logged_in": None}
+    assert client.get("/api/state").json()["cli"]["codex"] == {"installed": False, "logged_in": None, "source": None}
     r = client.post("/api/ai", {"engine": "codex"})
     assert r.status_code == 400 and "npm install -g @openai/codex" in r.json()["error"]
     assert client.post("/api/cli/codex/login").status_code == 400

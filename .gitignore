@@ -12,6 +12,7 @@ known_hosts
 logs/
 bin/
 claude-cwd/
+connect/
 codex-cwd/
 gemini-cwd/
 

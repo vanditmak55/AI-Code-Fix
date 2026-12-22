@@ -11,10 +11,14 @@ Secrets (SSH keys, deploy passwords, API keys) live in memory only.
 from __future__ import annotations
 
 import asyncio
+import atexit
+import base64
 import contextlib
+import functools
 import difflib
 import ftplib
 import hashlib
+import html
 import base64
 import importlib.util
 import io
@@ -35,11 +39,12 @@ import tempfile
 import threading
 import time
 import uuid
+import zipfile
 from pathlib import Path
 from typing import Any, AsyncIterator, Callable
 import urllib.error
 import urllib.request
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 import httpx
 import paramiko
@@ -51,10 +56,13 @@ from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from starlette.routing import Route
 
+import preview
+
 log = logging.getLogger("acf")
 HERE = Path(__file__).resolve().parent
 MAX_STEPS = 40
 CFG: dict[str, Any] = {}
+PREVIEWS: preview.Previews  # set by configure()
 
 
 # ============================================================================ configuration
@@ -74,6 +82,8 @@ def configure(data_dir: str | os.PathLike | None = None, control_port: int | Non
     for p in (d, CFG["work"], CFG["claude_cwd"]):
         p.mkdir(parents=True, exist_ok=True)
     init_db()
+    global PREVIEWS
+    PREVIEWS = preview.Previews(str(d), SECRET_FILE, scrub)
 
 
 class ToolError(ValueError):
@@ -241,7 +251,7 @@ def _fwd(p: Path | str) -> str:
     return str(p).replace("\\", "/")
 
 
-def git_env(key_path: Path | None) -> dict[str, str]:
+def git_env(key_path: Path | None, github_token: str | None = None) -> dict[str, str]:
     env = os.environ.copy()
     env["GIT_TERMINAL_PROMPT"] = "0"
     env["GIT_ALLOW_PROTOCOL"] = "file:https:http:ssh:git"
@@ -249,6 +259,12 @@ def git_env(key_path: Path | None) -> dict[str, str]:
     if key_path:
         ssh += f' -i "{_fwd(key_path)}" -o IdentitiesOnly=yes'
     env["GIT_SSH_COMMAND"] = ssh
+    if github_token:  # for github.com only, in the environment: never on a command line, in the address or in the copy's settings
+        basic = base64.b64encode(f"x-access-token:{github_token}".encode()).decode()
+        pairs = [("credential.helper", ""), ("http.https://github.com/.extraheader", f"Authorization: Basic {basic}")]
+        env["GIT_CONFIG_COUNT"] = str(len(pairs))
+        for i, (k, v) in enumerate(pairs):
+            env[f"GIT_CONFIG_KEY_{i}"], env[f"GIT_CONFIG_VALUE_{i}"] = k, v
     return env
 
 
@@ -261,13 +277,281 @@ def rmtree_force(path: Path) -> None:
     shutil.rmtree(path, onerror=onerror)
 
 
-def clone_repo(pid: str, url: str, branch: str | None, ssh_key: str | None) -> str:
+# ---------------------------------------------------------------- GitHub: the person approves access on github.com
+# GitHub shows a page where the person enters a short code and approves. The access this gives stays in memory, like an
+# SSH key. With ACF_GITHUB_CLIENT_ID (your own GitHub App or OAuth App, device flow on) that app asks for it. Without
+# it GitHub's own `gh` program asks, in a throwaway settings folder, so a sign-in the person already has there is not touched.
+# With ACF_GITHUB_CLIENT_SECRET as well, GitHub shows a plain Authorize page and comes straight back, with no code.
+# An account that `gh` on this computer is already signed in to can be used with one click.
+GITHUB_DEVICE = "https://github.com/login/device"
+_GITHUB: dict[str, Any] = {"run": None, "code": None, "error": None, "login": None}
+_GITHUB_LOCK = threading.Lock()
+
+
+def github_api(path: str, token: str) -> Any:
+    try:
+        r = httpx.get("https://api.github.com" + path, headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"}, timeout=20)
+    except httpx.HTTPError:
+        raise ProjectError("GitHub could not be reached. Check the internet connection.")
+    if r.status_code == 401:
+        if VAULT.get("github", "token") == token:
+            github_forget()
+        raise ProjectError("GitHub no longer accepts this connection. Connect GitHub again.")
+    if r.status_code != 200:
+        raise ProjectError(f"GitHub answered with an error (HTTP {r.status_code}).")
+    return r.json()
+
+
+def github_post(path: str, data: dict) -> dict:
+    try:
+        return httpx.post("https://github.com" + path, data=data, headers={"Accept": "application/json"}, timeout=20).json()
+    except (httpx.HTTPError, ValueError):
+        raise ProjectError("GitHub could not be reached. Check the internet connection.")
+
+
+def gh_cmd() -> list[str] | None:
+    v = os.environ.get("ACF_GH_BIN", "gh").strip()
+    if v.startswith("["):
+        return json.loads(v)
+    exe = shutil.which(v) or next((str(p) for p, _ in cli_places(v) if p.is_file()), None)
+    return [exe] if exe else None
+
+
+def github_forget() -> None:
+    with _GITHUB_LOCK:
+        run = _GITHUB["run"]
+        _GITHUB.update(run=None, code=None, error=None, login=None)
+        VAULT.clear("github")
+    if run:
+        run["stop"].set()
+
+
+def github_state() -> dict:
+    with _GITHUB_LOCK:
+        run = _GITHUB["run"]
+        if run and run.get("state") and time.time() > run["until"]:  # the Authorize page was left open and forgotten
+            _GITHUB.update(run=None, error="GitHub was not approved in time. Try again.")
+        return {"connected": VAULT.has("github", "token"), "web": bool(github_web()), "login": _GITHUB["login"], "waiting": bool(_GITHUB["run"]), "code": _GITHUB["code"], "url": GITHUB_DEVICE, "error": _GITHUB["error"]}
+
+
+def gh_env() -> dict[str, str]:
+    return {k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN", "GH_HOST")}
+
+
+def github_web() -> tuple[str, str] | None:
+    cid, sec = os.environ.get("ACF_GITHUB_CLIENT_ID", "").strip(), os.environ.get("ACF_GITHUB_CLIENT_SECRET", "").strip()
+    return (cid, sec) if cid and sec else None
+
+
+def github_accounts() -> list[str]:
+    """The github.com accounts `gh` on this computer is signed in to, the one in use first. Names only."""
+    exe = gh_cmd()
+    if not exe:
+        return []
+    try:
+        r = subprocess.run([*exe, "auth", "status", "-h", "github.com"], env={**gh_env(), "NO_COLOR": "1"}, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    return list(dict.fromkeys(re.findall(r"Logged in to github\.com account ([A-Za-z0-9][A-Za-z0-9_-]*)", r.stdout + r.stderr)))
+
+
+def github_use(login: str) -> dict:
+    """The person pressed the button with this account's name: take its access from `gh`. Nothing in `gh` changes."""
+    exe = gh_cmd()
+    if not exe or login not in github_accounts():
+        raise ProjectError("That GitHub account is not signed in on this computer any more.")
+    try:
+        r = subprocess.run([*exe, "auth", "token", "-h", "github.com", "-u", login], env=gh_env(), capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired):
+        raise ProjectError("GitHub's program did not answer. Try again.")
+    token = r.stdout.strip()
+    if r.returncode != 0 or not token:
+        raise ProjectError("GitHub's program did not give access to that account. Sign in to it again with:  gh auth login")
+    github_save(token)
+    return github_state()
+
+
+def github_save(token: str) -> None:
+    login = str(github_api("/user", token).get("login") or "")
+    github_forget()
+    with _GITHUB_LOCK:
+        _GITHUB["login"] = login
+        VAULT.set("github", "token", token)
+
+
+def github_web_start(origin: str) -> dict:
+    """The address of GitHub's Authorize page. GitHub sends the person back to /github/callback."""
+    web = github_web()
+    if not web:
+        raise ProjectError("The Authorize page needs ACF_GITHUB_CLIENT_ID and ACF_GITHUB_CLIENT_SECRET.")
+    github_forget()
+    run = {"stop": threading.Event(), "until": time.time() + 600, "state": pysecrets.token_urlsafe(24), "verifier": pysecrets.token_urlsafe(48), "back": origin + "/github/callback"}
+    with _GITHUB_LOCK:
+        _GITHUB["run"] = run
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(run["verifier"].encode()).digest()).decode().rstrip("=")
+    ask = urlencode({"client_id": web[0], "redirect_uri": run["back"], "scope": "repo", "state": run["state"], "code_challenge": challenge, "code_challenge_method": "S256"})
+    return {**github_state(), "authorize": "https://github.com/login/oauth/authorize?" + ask}
+
+
+def github_web_finish(state: str, code: str, denied: bool) -> str | None:
+    """Returns what went wrong, or None. Only the sign-in this app started, once, and in time."""
+    with _GITHUB_LOCK:
+        run = _GITHUB["run"]
+        if not run or not run.get("state") or not pysecrets.compare_digest(run["state"].encode(), state.encode()) or time.time() > run["until"]:
+            return "This link is not valid any more. Go back to the app and press Connect GitHub again."
+        _GITHUB["run"] = None
+    try:
+        if denied or not code:
+            raise ProjectError("Access was not approved on GitHub.")
+        web = github_web()
+        if not web:
+            raise ProjectError("The GitHub settings of this app are missing.")
+        r = github_post("/login/oauth/access_token", {"client_id": web[0], "client_secret": web[1], "code": code, "redirect_uri": run["back"], "code_verifier": run["verifier"]})
+        if not r.get("access_token"):
+            raise ProjectError("GitHub was not connected. " + scrub(r.get("error_description") or "Try again.", 200))
+        github_save(str(r["access_token"]))
+        return None
+    except ProjectError as e:
+        with _GITHUB_LOCK:
+            _GITHUB["error"] = str(e)
+        return str(e)
+
+
+def _github_by_gh(run: dict) -> str:
+    exe = gh_cmd()
+    if not exe:
+        raise ProjectError("Connecting to GitHub needs GitHub's own program. On a Mac, install it with:  brew install gh  Then try again.")
+    with tempfile.TemporaryDirectory(prefix="acf-gh-") as tmp:
+        env = gh_env()
+        env.update(GH_CONFIG_DIR=str(Path(tmp) / "gh"), GIT_CONFIG_GLOBAL=str(Path(tmp) / "gitconfig"), GH_PROMPT_DISABLED="1", NO_COLOR="1")
+        # "Insecure" storage is this private folder, deleted a moment later. Otherwise gh would write to the person's keychain.
+        proc = subprocess.Popen([*exe, "auth", "login", "-h", "github.com", "-p", "https", "--web", "--skip-ssh-key", "--insecure-storage"],
+                                env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+        said: list[str] = []
+
+        def reader() -> None:
+            assert proc.stdout is not None
+            for line in proc.stdout:
+                said.append(line.strip())
+                m = re.search(r"\b[A-Z0-9]{4}-[A-Z0-9]{4}\b", line)
+                if m:
+                    github_code(run, m.group(0))
+
+        t = threading.Thread(target=reader, daemon=True)
+        t.start()
+        try:
+            while proc.poll() is None and not run["stop"].wait(0.2) and time.time() < run["until"]:
+                pass
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+            proc.wait()
+        t.join(5)
+        if proc.returncode != 0:
+            raise ProjectError("GitHub was not connected. " + scrub(" ".join(said[-2:]), 200))
+        r = subprocess.run([*exe, "auth", "token", "-h", "github.com"], env=env, capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL)
+        return r.stdout.strip()
+
+
+def _github_by_app(run: dict, client_id: str) -> str:
+    d = github_post("/login/device/code", {"client_id": client_id, "scope": "repo"})
+    if not d.get("device_code"):
+        raise ProjectError("GitHub refused the request: " + scrub(d.get("error_description") or d.get("error") or "check ACF_GITHUB_CLIENT_ID", 200))
+    github_code(run, str(d["user_code"]))
+    wait = int(d.get("interval") or 5)
+    while not run["stop"].wait(wait) and time.time() < run["until"]:
+        r = github_post("/login/oauth/access_token", {"client_id": client_id, "device_code": d["device_code"], "grant_type": "urn:ietf:params:oauth:grant-type:device_code"})
+        if r.get("access_token"):
+            return str(r["access_token"])
+        if r.get("error") == "slow_down":
+            wait = int(r.get("interval") or wait + 5)
+        elif r.get("error") != "authorization_pending":
+            raise ProjectError("Access was declined on GitHub." if r.get("error") == "access_denied" else "GitHub was not connected. " + scrub(r.get("error_description") or "Try again.", 200))
+    raise ProjectError("The code was not used in time. Try again.")
+
+
+def github_code(run: dict, code: str) -> None:
+    with _GITHUB_LOCK:
+        if _GITHUB["run"] is run:
+            _GITHUB["code"] = code
+
+
+def github_connect() -> dict:
+    """Ask GitHub for a code. The rest happens on github.com; a thread waits for the person to approve."""
+    github_forget()
+    run = {"stop": threading.Event(), "until": time.time() + 890}
+    with _GITHUB_LOCK:
+        _GITHUB["run"] = run
+
+    def work() -> None:
+        token = login = error = None
+        try:
+            client_id = os.environ.get("ACF_GITHUB_CLIENT_ID", "").strip()
+            token = _github_by_app(run, client_id) if client_id else _github_by_gh(run)
+            if not token:
+                raise ProjectError("GitHub did not give access. Try again.")
+            login = str(github_api("/user", token).get("login") or "")
+        except ProjectError as e:
+            error = str(e)
+        except Exception:
+            log.exception("GitHub sign-in failed")
+            error = "Something went wrong while connecting to GitHub. Try again."
+        with _GITHUB_LOCK:
+            if _GITHUB["run"] is run:  # not cancelled or started again meanwhile
+                _GITHUB.update(run=None, code=None, error=error, login=login)
+                if not error:
+                    VAULT.set("github", "token", token)
+
+    threading.Thread(target=work, daemon=True).start()
+    for _ in range(150):
+        st = github_state()
+        if st["code"] or not st["waiting"]:
+            break
+        time.sleep(0.1)
+    return github_state()
+
+
+def github_repos() -> list[dict]:
+    token = VAULT.get("github", "token")
+    if not token:
+        raise ProjectError("Connect GitHub first.")
+    out: list[dict] = []
+    for page in range(1, 11):
+        rows = github_api(f"/user/repos?per_page=100&sort=pushed&page={page}", token)
+        out += [{"name": r["full_name"], "private": bool(r.get("private")), "branch": r.get("default_branch") or "", "url": f"https://github.com/{r['full_name']}.git"} for r in rows]
+        if len(rows) < 100:
+            break
+    return out
+
+
+def github_branches(repo: str) -> list[str]:
+    token = VAULT.get("github", "token")
+    if not token:
+        raise ProjectError("Connect GitHub first.")
+    if not re.fullmatch(r"[A-Za-z0-9-_]+/(?!\.{1,2}$)[A-Za-z0-9._-]+", repo):
+        raise ProjectError("That is not a repository name.")
+    out: list[str] = []
+    for page in range(1, 11):
+        rows = github_api(f"/repos/{repo}/branches?per_page=100&page={page}", token)
+        out += [str(r["name"]) for r in rows]
+        if len(rows) < 100:
+            break
+    return out
+
+
+def github_https(url: str) -> str | None:
+    """The https address of a repository on github.com, or None for any other place: only GitHub may ever get the access."""
+    m = re.fullmatch(r"(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)([\w.-]+/[\w.-]+?)(?:\.git)?/?", url.strip(), re.I)
+    return f"https://github.com/{m.group(1)}.git" if m else None
+
+
+def clone_repo(pid: str, url: str, branch: str | None, ssh_key: str | None, github_token: str | None = None) -> str:
     dest = CFG["work"] / pid
     cmd = ["git", "clone", "--quiet"] + (["--branch", branch] if branch else []) + ["--", url, str(dest)]
     ctx = temp_key_file(ssh_key) if ssh_key else contextlib.nullcontext(None)
     try:
         with ctx as kp:
-            r = subprocess.run(cmd, env=git_env(kp), capture_output=True, text=True, timeout=600)
+            r = subprocess.run(cmd, env=git_env(kp, github_token), capture_output=True, text=True, timeout=600)
     except subprocess.TimeoutExpired:
         if dest.exists():
             rmtree_force(dest)
@@ -278,6 +562,108 @@ def clone_repo(pid: str, url: str, branch: str | None, ssh_key: str | None) -> s
         raise ProjectError("Could not clone the repository: " + scrub(r.stderr or r.stdout))
     b = subprocess.run(["git", "-C", str(dest), "rev-parse", "--abbrev-ref", "HEAD"], capture_output=True, text=True)
     return (b.stdout.strip() or branch or "") if b.returncode == 0 else (branch or "")
+
+
+# ---------------------------------------------------------------- a folder on this computer
+FOLDER_SKIP = {".git", "node_modules", "__pycache__", ".venv", "venv", ".cache"}
+FOLDER_MAX_FILES, FOLDER_MAX_BYTES = 50_000, 2 * 1024**3
+_PICKING = threading.Lock()
+
+
+def pick_folder() -> str | None:
+    """Show the system's own folder window on this computer. None when the person cancels."""
+    ask = "Choose the project folder"
+    if "ACF_PICKER" in os.environ:
+        cmd = json.loads(os.environ["ACF_PICKER"])
+    elif sys.platform == "darwin":
+        cmd = ["osascript", "-e", "activate", "-e", f'POSIX path of (choose folder with prompt "{ask}")']
+    elif os.name == "nt":
+        cmd = ["powershell.exe", "-NoProfile", "-STA", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Add-Type -AssemblyName System.Windows.Forms; $o=New-Object System.Windows.Forms.Form -Property @{TopMost=$true}; "
+               f"$d=New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description='{ask}'; if($d.ShowDialog($o) -eq 'OK'){{$d.SelectedPath}}"]
+    elif shutil.which("zenity"):
+        cmd = ["zenity", "--file-selection", "--directory", f"--title={ask}"]
+    elif shutil.which("kdialog"):
+        cmd = ["kdialog", "--getexistingdirectory", str(Path.home())]
+    else:
+        raise ProjectError("This computer has no folder window the app can open. Type the folder's path.")
+    if not _PICKING.acquire(blocking=False):
+        raise ProjectError("The folder window is already open. Look behind this one.")
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300, stdin=subprocess.DEVNULL)
+    except subprocess.TimeoutExpired:
+        return None
+    except OSError:
+        raise ProjectError("The folder window could not be opened. Type the folder's path.")
+    finally:
+        _PICKING.release()
+    path = r.stdout.strip("\r\n")
+    if path:
+        return path
+    if r.returncode != 0 and r.stderr.strip() and "-128" not in r.stderr and sys.platform == "darwin":  # -128: cancelled
+        raise ProjectError("The folder window could not be opened. Type the folder's path.")
+    return None
+
+
+def check_folder(path: str) -> Path:
+    path = (path or "").strip()
+    if not path or "\0" in path or not Path(path).expanduser().is_absolute():
+        raise ProjectError("Choose a folder, or type its full path.")
+    f = Path(path).expanduser().resolve()
+    if not f.is_dir():
+        raise ProjectError("There is no such folder on this computer.")
+    if f == Path(f.anchor) or f == Path.home().resolve() or f in Path.home().resolve().parents:
+        raise ProjectError("That folder holds much more than one project. Choose the project's own folder.")
+    return f
+
+
+def copy_folder(pid: str, src: Path) -> tuple[str, int]:
+    """Copy a folder as it is now, unsaved commits included, and never touch the original. Returns the branch and how many
+    files with secrets were left out: deploying uploads every file of the copy, so they must not be in it."""
+    dest = CFG["work"] / pid
+    quiet = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0"}
+
+    def git(where: Path, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(["git", "-C", str(where), "-c", "core.fsmonitor=false", "-c", f"core.hooksPath={os.devnull}", *args], capture_output=True, timeout=300, stdin=subprocess.DEVNULL, env=quiet)
+
+    work, branch, secrets, count, size = CFG["work"].resolve(), "", 0, 0, 0
+    try:
+        listed = git(src, "ls-files", "-z", "--cached", "--others", "--exclude-standard")  # what git ignores stays out, as in a clone
+        if listed.returncode == 0 and listed.stdout:
+            rels = [os.fsdecode(n) for n in dict.fromkeys(listed.stdout.split(b"\0")) if n]
+            b = git(src, "rev-parse", "--abbrev-ref", "HEAD")
+            branch = b.stdout.decode("utf-8", "replace").strip() if b.returncode == 0 else ""
+        else:
+            rels = (rel for _, rel in walk_files(src, skip=FOLDER_SKIP))
+        dest.mkdir(parents=True)
+        for rel in rels:
+            f = src / rel
+            if f.is_symlink() or not f.is_file() or work in f.resolve().parents or not f.resolve().is_relative_to(src):
+                continue
+            if SECRET_FILE.search(Path(rel).as_posix()):
+                secrets += 1
+                continue
+            count, size = count + 1, size + f.stat().st_size
+            if count > FOLDER_MAX_FILES or size > FOLDER_MAX_BYTES:
+                raise ProjectError("That folder is too large (over 50,000 files or 2 GB). Choose the project's own folder.")
+            to = dest / rel
+            to.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(f, to)
+        if not count:
+            raise ProjectError("That folder has no files to check.")
+        for args in (["init", "-q"], ["add", "-A", "-f"], ["-c", "user.name=AI Code Fix", "-c", "user.email=app@localhost", "commit", "-q", "-m", "As chosen"]):
+            if git(dest, *args).returncode != 0:  # the tests compare with this starting point
+                raise ProjectError("The folder was copied but could not be prepared. Is git installed?")
+    except BaseException as e:
+        if dest.exists():
+            rmtree_force(dest)
+        if isinstance(e, PermissionError):
+            raise ProjectError("This app is not allowed to read that folder. Allow it in the system's privacy settings, or choose another.")
+        if isinstance(e, subprocess.TimeoutExpired):
+            raise ProjectError("Reading that folder took too long and was stopped.")
+        if isinstance(e, OSError):
+            raise ProjectError("The folder could not be copied: " + scrub(e, 200))
+        raise
+    return branch, secrets
 
 
 def project_row(pid: str, *, ready: bool = True):
@@ -413,6 +799,20 @@ def fix_diff_text(r: sqlite3.Row) -> str:
         return snippet_diff(r["file"], r["old_text"], r["new_text"])
 
 
+def write_text_safely(full: Path, text: str) -> None:
+    """Replace a file in one step, so a crash never leaves half a file."""
+    tmp = full.with_name(full.name + f".acf-{uuid.uuid4().hex[:8]}.tmp")
+    try:
+        with open(tmp, "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+        with contextlib.suppress(Exception):
+            shutil.copymode(full, tmp)
+        os.replace(tmp, full)
+    finally:
+        with contextlib.suppress(Exception):
+            tmp.unlink()
+
+
 def approve_fix(fix_id: int) -> dict:
     r = q("SELECT * FROM fixes WHERE id=?", (fix_id,), one=True)
     if not r:
@@ -430,17 +830,7 @@ def approve_fix(fix_id: int) -> dict:
         except ToolError as e:
             x("UPDATE fixes SET status='conflict', note=? WHERE id=?", (str(e), fix_id))
             raise ToolError("The file has changed since this fix was proposed, so it cannot be applied. " + str(e))
-        new_content = content.replace(o, n, 1)
-        tmp = full.with_name(full.name + f".acf-{uuid.uuid4().hex[:8]}.tmp")
-        try:
-            with open(tmp, "w", encoding="utf-8", newline="") as f:
-                f.write(new_content)
-            with contextlib.suppress(Exception):
-                shutil.copymode(full, tmp)
-            os.replace(tmp, full)
-        finally:
-            with contextlib.suppress(Exception):
-                tmp.unlink()
+        write_text_safely(full, content.replace(o, n, 1))
         x("UPDATE fixes SET status='approved', note=NULL, decided=? WHERE id=?", (time.time(), fix_id))
     return fix_dict(q("SELECT * FROM fixes WHERE id=?", (fix_id,), one=True))
 
@@ -452,6 +842,28 @@ def reject_fix(fix_id: int) -> dict:
     if r["status"] == "approved":
         raise ToolError("This fix was already applied.")
     x("UPDATE fixes SET status='rejected', note=NULL, decided=? WHERE id=?", (time.time(), fix_id))
+    return fix_dict(q("SELECT * FROM fixes WHERE id=?", (fix_id,), one=True))
+
+
+def undo_fix(fix_id: int) -> dict:
+    """The person changes their mind: an approved fix is taken out of the working copy, a skipped one waits again."""
+    r = q("SELECT * FROM fixes WHERE id=?", (fix_id,), one=True)
+    if not r:
+        raise ToolError("No such fix.")
+    with _APPLY_LOCKS.setdefault(r["project_id"], threading.Lock()):
+        r = q("SELECT * FROM fixes WHERE id=?", (fix_id,), one=True)
+        if r["status"] not in ("approved", "rejected"):
+            raise ToolError("Only an approved or skipped fix can be undone.")
+        if r["status"] == "approved":
+            full, _ = resolve_in_project(project_dir(r["project_id"]), r["file"])
+            try:
+                with open(full, "r", encoding="utf-8", newline="") as f:
+                    content = f.read()
+                new, old = locate(content, r["new_text"], r["old_text"])
+            except (ToolError, OSError):
+                raise ToolError("This fix cannot be undone: its new text is no longer in the file exactly once.")
+            write_text_safely(full, content.replace(new, old, 1))
+        x("UPDATE fixes SET status='pending', note=NULL, decided=NULL WHERE id=?", (fix_id,))
     return fix_dict(q("SELECT * FROM fixes WHERE id=?", (fix_id,), one=True))
 
 
@@ -552,6 +964,8 @@ def tool_search_code(project_id: str, query: str, regex: bool = False, path: str
 def tool_propose_fix(project_id: str, file: str, old_text: str, new_text: str, explanation: str) -> str:
     """Propose a change. old_text must appear exactly once in the file (copy it exactly, without line numbers). The change waits for the person's approval; it is NOT applied."""
     root = project_dir(project_id)
+    if project_id in _REPORT_ONLY:
+        raise ToolError("The person asked for a report only, so fixes cannot be proposed in this run. Put the suggestion in the report.")
     full, rel = resolve_in_project(root, file)
     if not full.is_file():
         raise ToolError("No such file.")
@@ -673,6 +1087,41 @@ def tool_get_test_results(project_id: str) -> str:
     return json.dumps(t if t else {"test": None, "note": "The person has not run the tests yet."})
 
 
+def tool_get_preview(project_id: str, path: str = "/", wait_seconds: int = 0) -> str:
+    """The live preview: the project running in its own container with every approved fix in it. Gives its state, how it is started, the last log lines and what one page (path, for example /about) answers. Use it to find errors that only show when the project runs, and to see whether an approved fix worked. With wait_seconds (up to 45) it waits while the project is still starting."""
+    project_row(project_id)
+    until = time.time() + max(0, min(45, int(wait_seconds or 0)))
+    while PREVIEWS.state(project_id)["phase"] == "starting" and time.time() < until:
+        time.sleep(0.5)
+    plan = preview_plan(project_id)
+    return json.dumps({**PREVIEWS.look(project_id, str(path or "/")[:500]), "setup": {k: plan.get(k) for k in ("kind", "version", "command", "dir", "port", "packages", "extensions", "services", "env")}, "settings_only_the_person_can_give": preview.finder.settings(plan, "")[1]})
+
+
+def tool_set_run_setup(project_id: str, kind: str, command: str, version: str = "", port: int = 3000, folder: str = ".", system_packages: list[str] | None = None, php_extensions: list[str] | None = None, databases: list[str] | None = None, database_name: str = "", database_user: str = "", database_password: str = "", settings: dict[str, str] | None = None) -> str:
+    """Say how the project is installed and started in its container, and start it. Only works while the person has asked for this in the app. It changes no file.
+    kind: node, bun, python, php, ruby, go, java, rust, dotnet or static (Debian images; bun, composer, maven and dotnet are included in theirs). version: such as 20 or 3.12.
+    command: one shell line, run as a normal user in the folder, that installs the project's packages AND starts it, listening on 0.0.0.0 and the port. Python needs a virtual environment in /tmp/venv. To run two parts, start one in the background: (cd server && npm install && PORT=5000 npm start) & cd client && npm install && npm run dev -- --host 0.0.0.0 --port 3000. Only the one port can be opened by the person's browser, so the page must reach other parts through its own dev-server proxy.
+    system_packages: Debian package names, installed first (for a second language too, for example nodejs, npm). databases: any of postgres, mysql, mongo, redis; they run at 127.0.0.1 (also reachable as db, postgres, mysql, mongo, redis) on their usual ports with the name, user and password you give, and DATABASE_URL, DB_*, MONGO* and REDIS* settings are filled in. A .sql export in the project is loaded by itself.
+    settings: other environment values the project needs. Never put real keys here: use harmless test values.
+    Then call get_preview with wait_seconds 45 until it runs or fails."""
+    project_row(project_id)
+    if project_id not in _BUSY or project_id in _REPORT_ONLY:
+        raise ToolError("The person has to ask for this in the app first.")
+    plan = preview_plan(project_id)
+    old_db = plan.get("db") or {}
+    own = {"kind": kind, "command": str(command).replace("\n", " ").strip(), "version": str(version or ""), "port": port, "dir": preview_folder(project_id, folder), "hot": False, "by": "ai",
+           "packages": list(system_packages or []), "extensions": list(php_extensions or []), "services": list(dict.fromkeys(databases or [])),
+           "db": {k: v for k, v in {"name": database_name or old_db.get("name"), "user": database_user or old_db.get("user"), "password": database_password or old_db.get("password")}.items() if v is not None},
+           "env": {str(k): str(v) for k, v in (settings or {}).items()}}
+    try:
+        preview.check_plan(own)
+        set_setting(f"preview.{project_id}", json.dumps(own))
+        PREVIEWS.start(project_id, project_dir(project_id), preview_plan(project_id), VAULT.get(project_id, "preview_env") or "")
+    except preview.PreviewError as e:
+        raise ToolError(str(e))
+    return "Starting. Call get_preview with wait_seconds 45 to see how it goes."
+
+
 TOOLS: list[tuple[str, Callable[..., str]]] = [
     ("get_project", tool_get_project),
     ("list_files", tool_list_files),
@@ -683,9 +1132,19 @@ TOOLS: list[tuple[str, Callable[..., str]]] = [
     ("save_report", tool_save_report),
     ("get_report", tool_get_report),
     ("get_test_results", tool_get_test_results),
+    ("get_preview", tool_get_preview),
+    ("set_run_setup", tool_set_run_setup),
 ]
 
 MCP: FastMCP | None = None
+
+
+def off_the_loop(fn: Callable[..., str]) -> Callable[..., Any]:
+    @functools.wraps(fn)
+    async def run(**kw: Any) -> str:
+        return await asyncio.to_thread(fn, **kw)
+
+    return run
 
 
 def build_mcp() -> FastMCP:
@@ -707,6 +1166,8 @@ def build_mcp() -> FastMCP:
         log_level="WARNING",
     )
     for name, fn in TOOLS:
+        if name in ("get_preview", "set_run_setup"):  # these wait for Docker, so they must not hold up the rest of the app
+            fn = off_the_loop(fn)
         m.add_tool(fn, name=name, description=(fn.__doc__ or name).strip())
 
     def full_check(project_id: str) -> str:
@@ -1109,6 +1570,8 @@ def make_uploader(pid: str, d: dict) -> Uploader:
 def deploy_project(pid: str) -> dict:
     p = project_row(pid)
     d = json.loads(p["deploy"])
+    if not d.get("protocol"):
+        raise ProjectError("Say where to deploy first.")
     root = CFG["work"] / pid
     files = list(walk_files(root, skip={".git"}))
     warnings = []
@@ -1143,12 +1606,13 @@ FLOW = """The work goes in five steps, and the person sees them on the page:
 1. CHECK: you review the code and save a report (save_report) with every issue you found.
 2. SUGGEST: every issue has a concrete suggestion. Where one safe change fixes it, you also call propose_fix and link it with fix_id.
 3. APPROVE: the person approves or rejects each fix. Only then is it applied. You never apply anything.
-4. TEST: after approving, the person runs the tests: a syntax check of every file, optionally the project's own tests and a trial run of the site on their computer. Read the outcome with get_test_results. If a fix caused a failure, propose a corrected fix.
+4. TEST: after approving, the person runs the tests: a syntax check of every file, optionally the project's own tests and a trial run of the site on their computer. Read the outcome with get_test_results. If a fix caused a failure, propose a corrected fix. The project may also be running in a live preview: look at its pages and log with get_preview.
 5. DEPLOY: only when the tests pass does the person deploy to the server they set up. You cannot deploy."""
 
 RULES = """You are a careful code reviewer working on one project through tools. You can only read the code, propose fixes and save a report.
-- Tools: get_project, list_files, read_file, search_code, propose_fix, list_fixes, save_report, get_report, get_test_results. Always pass the project_id you are given.
-- You cannot apply a fix, run anything, deploy, or see passwords and keys. Never say a fix was applied: say it is proposed and waits for the person to approve it.
+- Tools: get_project, list_files, read_file, search_code, propose_fix, list_fixes, save_report, get_report, get_test_results, get_preview, set_run_setup. Always pass the project_id you are given.
+- set_run_setup starts the project in its own container, only when the person asks for the project to be run or for the preview to be repaired.
+- You cannot apply a fix, run anything else, deploy, or see passwords and keys. Never say a fix was applied: say it is proposed and waits for the person to approve it.
 - """ + FLOW.replace("\n", "\n  ") + """
 - propose_fix needs the exact old text (it must match exactly once in the file), the new text and a short explanation. Copy old_text from read_file output without the line numbers.
 - Fix the real cause with the smallest change. Do not invent facts. One problem per fix.
@@ -1176,6 +1640,58 @@ STEP 4 - Report. Call save_report ONCE at the end with:
 STEP 5 - Reply in chat in at most 8 short lines: how many issues (high, medium, low), how many fixes are waiting for approval, and the next step: "Approve or reject the fixes on the right, then press Run tests, then Deploy."
 
 Rules: only state things you saw in the code and say when you are unsure. Never say a fix is applied: they are proposed and wait for approval. Do not propose a fix that needs the owner's decision."""
+
+
+RUN_SETUP_LABEL = "Work out how to run this project."
+RUN_SETUP = """Get this project running in its preview container. Installing and starting it is your job; the person does nothing.
+1. Call get_preview: it shows the current setup, the error, and the log.
+2. Find out what the project is. Read the README, the manifests, any Dockerfile, compose file, Procfile or .env.example, the entry file, and where it connects to databases. Note the language version, system packages, databases, settings and build or migration steps it needs.
+3. Call set_run_setup with everything it needs, then get_preview with wait_seconds 45, again and again while the state is "starting" (installing can take minutes).
+4. If it fails, or its page answers with a server error, read the log, correct the setup and try again, up to 6 times. Change one cause at a time.
+5. If the code itself is broken, propose a fix with propose_fix. If it needs something only the person has, such as a real key for an outside service, use a harmless test value so that the rest runs.
+Do not review the code otherwise and do not save a report. End with at most 5 short lines in plain words: what the project is, what was installed, whether it runs now, and what the person still has to give, if anything."""
+
+
+AREA_LABELS = {"security": "security", "seo": "SEO", "crawlers": "crawlers", "speed": "speed", "accessibility": "accessibility", "bugs": "bugs"}
+_REPORT_ONLY: set[str] = set()  # projects whose running check may not propose fixes
+
+
+def check_message(pid: str, opts: Any) -> tuple[str, str, bool]:
+    """The full check, narrowed by the flags the person set. Returns the message, the short label and whether fixes are allowed."""
+    if not isinstance(opts, dict):
+        opts = {}
+    areas = opts.get("areas", list(AREAS))
+    if not isinstance(areas, list) or not areas or any(a not in AREAS for a in areas):
+        raise ProjectError("Choose at least one area to check.")
+    areas = [a for a in AREAS if a in areas]
+    fixes = opts.get("fixes", True) is not False
+    important = opts.get("important_only") is True
+    folder = str(opts.get("folder") or "").strip().strip("/")
+    if folder:
+        try:
+            full, folder = resolve_in_project(project_dir(pid), folder, allow_secret=True)
+        except ToolError as e:
+            raise ProjectError(str(e))
+        if not full.is_dir():
+            raise ProjectError(f"There is no folder named {clip(folder, 80)} in this project.")
+    rules, label = [], []
+    if len(areas) < len(AREAS):
+        rules.append(f"Check only these areas: {', '.join(areas)}. Leave every other area out of the scores and the issues.")
+    if folder:
+        rules.append(f"Look only at files inside the folder {json.dumps(folder)}.")
+        label.append(f"only in {folder}")
+    if important:
+        rules.append("Report and fix only high and medium severity problems. Leave low ones out.")
+        label.append("important issues only")
+    if not fixes:
+        rules.append("Report only: skip STEP 3 and do not call propose_fix. Put every suggestion in the report.")
+        label.append("report only")
+    if not rules:
+        return FULL_CHECK, FULL_CHECK_LABEL, True
+    names = [AREA_LABELS[a] for a in areas]
+    what = "Full check" if len(areas) == len(AREAS) else "Check: " + (", ".join(names[:-1]) + " and " + names[-1] if len(names) > 1 else names[0])
+    text = FULL_CHECK + "\n\nOPTIONS FOR THIS RUN. The person chose them, and they override the steps above:\n" + "\n".join("- " + r for r in rules)
+    return text, what + ("; " + ", ".join(label) if label else "") + ".", fixes
 
 
 def system_prompt(pid: str, with_state: bool) -> str:
@@ -1206,6 +1722,8 @@ def describe_step(name: str, args: dict) -> str:
         "save_report": "writing the report…",
         "get_report": "reading the report…",
         "get_test_results": "reading the test results…",
+        "get_preview": f"looking at the live preview{(' of ' + str(a['path'])[:60]) if a.get('path') else ''}…",
+        "set_run_setup": "installing and starting the project…",
         "get_project": "looking at the project…",
     }.get(n, f"using {n}…")
 
@@ -1370,6 +1888,57 @@ def claude_cmd() -> list[str] | None:
     return None
 
 
+# ---------------------------------------------------------------- which account the programs on this computer use
+# Claude Code and Codex are used with the person's own plan only. An API key, or a sign-in that is billed by use, is refused:
+# the page has a separate "API key" choice for that.
+CLAUDE_PLAN_ONLY = ["--setting-sources", ""]  # leaves out the person's settings file, which can hold an API key that would win
+PLAN_HELP = {
+    "claude_code": "Claude Code is signed in with an Anthropic Console account or an API key, which is billed by use. Open AI connection and press Sign in to use your Claude plan.",
+    "codex": "Codex is signed in with an API key, which is billed by use. Open AI connection and press Sign in to use your ChatGPT plan.",
+}
+_ACCOUNT_CACHE: dict[tuple, dict] = {}
+
+
+def account_status(kind: str) -> dict:
+    """Ask the program itself who is signed in: {logged_in, email, api_key}. logged_in is None when it cannot be told."""
+    exe = claude_cmd() if kind == "claude_code" else cli_cmd(kind)
+    key = (kind, json.dumps(exe))
+    c = _ACCOUNT_CACHE.get(key)
+    if c and c["at"] > time.time() - 10:
+        return c["v"]
+    out: dict[str, Any] = {"logged_in": None, "email": None, "api_key": False}
+    if exe:
+        try:
+            if kind == "claude_code":
+                r = subprocess.run([*exe, *CLAUDE_PLAN_ONLY, "auth", "status"], capture_output=True, text=True, timeout=15, env=claude_env(), stdin=subprocess.DEVNULL)
+                try:
+                    d = json.loads(r.stdout)
+                    out.update(logged_in=bool(d.get("loggedIn")), email=d.get("email"), api_key=bool(d.get("loggedIn")) and (d.get("authMethod") == "api_key" or bool(d.get("apiKeySource")) or d.get("apiProvider", "firstParty") != "firstParty"))
+                except (ValueError, AttributeError):
+                    out["logged_in"] = r.returncode == 0
+            else:
+                env = cli_env(kind)
+                r = subprocess.run([*exe, "login", "status"], capture_output=True, text=True, timeout=20, env=env, stdin=subprocess.DEVNULL)
+                out.update(logged_in=r.returncode == 0, api_key=r.returncode == 0 and "api key" in (r.stdout + r.stderr).lower())
+                if out["logged_in"]:
+                    with contextlib.suppress(Exception):  # only the address, to show on the page whose account it is
+                        home = Path(env.get("CODEX_HOME") or Path.home() / ".codex")
+                        body = json.loads((home / "auth.json").read_text(encoding="utf-8"))["tokens"]["id_token"].split(".")[1]
+                        out["email"] = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4))).get("email")
+        except Exception:
+            out["logged_in"] = None
+    if not isinstance(out["email"], str):
+        out["email"] = None
+    _ACCOUNT_CACHE[key] = {"at": time.time(), "v": out}
+    return out
+
+
+def forget_status() -> None:
+    _ACCOUNT_CACHE.clear()
+    _CLAUDE_CACHE.clear()
+    _CLI_CACHE.clear()
+
+
 def claude_info() -> dict:
     """Is the Claude Code CLI installed, and is anyone signed in? Cached for a minute."""
     now = time.time()
@@ -1378,14 +1947,7 @@ def claude_info() -> dict:
     exe = claude_cmd()
     info = {"installed": bool(exe), "path": exe, "logged_in": None}
     if exe:
-        try:
-            r = subprocess.run([*exe, "auth", "status"], capture_output=True, text=True, timeout=15, env=claude_env())
-            try:
-                info["logged_in"] = bool(json.loads(r.stdout).get("loggedIn"))
-            except (ValueError, AttributeError):
-                info["logged_in"] = r.returncode == 0
-        except Exception:
-            info["logged_in"] = None
+        info["logged_in"] = account_status("claude_code")["logged_in"]
     _CLAUDE_CACHE.update(at=now, v=info, key=os.environ.get("ACF_CLAUDE_BIN"))
     return info
 
@@ -1393,7 +1955,7 @@ def claude_info() -> dict:
 def claude_env() -> dict[str, str]:
     """A clean environment so the subscription login is used and no API key is billed by mistake."""
     env = os.environ.copy()
-    for k in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY"):
+    for k in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "ANTHROPIC_CUSTOM_HEADERS", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY"):
         env.pop(k, None)
     return env
 
@@ -1426,7 +1988,7 @@ def claude_login_start() -> dict:
         if _login_alive() and _LOGIN["url"]:
             return {"url": _LOGIN["url"], "running": True}
         _stop_login()
-        proc = subprocess.Popen([*exe, "auth", "login"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", env=claude_env(), cwd=str(CFG["claude_cwd"]), bufsize=1)
+        proc = subprocess.Popen([*exe, *CLAUDE_PLAN_ONLY, "auth", "login", "--claudeai"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", env=claude_env(), cwd=str(CFG["claude_cwd"]), bufsize=1)
         _LOGIN.update(proc=proc, url=None, started=time.time(), lines=[])
 
         def reader() -> None:
@@ -1475,16 +2037,105 @@ def claude_login_finish(code: str) -> dict:
     tail = " ".join(_LOGIN["lines"])[-300:]
     with _LOGIN_LOCK:
         _LOGIN.update(proc=None, url=None, started=0.0, lines=[])
-    _CLAUDE_CACHE.clear()
-    info = claude_info()
-    if not info["logged_in"]:
+    forget_status()
+    if not claude_info()["logged_in"]:
         raise ProjectError("The code was not accepted. " + (scrub(tail) if tail and code not in tail else "Start the sign-in again and copy the new code."))
     return {"logged_in": True}
 
 
+# ---------------------------------------------------------------- the Sign in and Install buttons
+# The programs do the signing in themselves: they open their maker's page in the browser and wait for the answer. This app only
+# starts them and asks afterwards whether it worked. It never sees a password, a code or a token.
+CLAUDE_INSTALL = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "irm https://claude.ai/install.ps1 | iex"] if os.name == "nt" \
+    else ["bash", "-o", "pipefail", "-c", "curl -fsSL https://claude.ai/install.sh | bash"]
+_SIGNIN: dict[str, Any] = {"n": 0, "kind": None, "phase": "idle", "error": None, "url": None, "proc": None}
+_SIGNIN_LOCK = threading.Lock()
+
+
+def signin_state() -> dict:
+    with _SIGNIN_LOCK:
+        return {k: _SIGNIN[k] for k in ("kind", "phase", "error", "url")}
+
+
+def signin_cancel() -> dict:
+    with _SIGNIN_LOCK:
+        proc = _SIGNIN["proc"]
+        _SIGNIN.update(n=_SIGNIN["n"] + 1, kind=None, phase="idle", error=None, url=None, proc=None)
+    if proc and proc.poll() is None:
+        with contextlib.suppress(OSError):
+            proc.kill()
+    return signin_state()
+
+
+def signin_start(kind: str) -> dict:
+    signin_cancel()
+    with _SIGNIN_LOCK:
+        n = _SIGNIN["n"]
+        installed = claude_cmd() if kind == "claude_code" else cli_cmd(kind)
+        _SIGNIN.update(kind=kind, phase="waiting" if installed else "installing")
+    threading.Thread(target=_signin_run, args=(n, kind, bool(installed)), daemon=True).start()
+    return signin_state()
+
+
+def _signin_set(n: int, **kw: Any) -> bool:
+    """Changes the state only while this sign-in is still the current one."""
+    with _SIGNIN_LOCK:
+        if _SIGNIN["n"] != n:
+            return False
+        _SIGNIN.update(kw)
+        return True
+
+
+def _signin_run(n: int, kind: str, installed: bool) -> None:
+    try:
+        if not installed:
+            if kind != "claude_code":
+                raise ProjectError("Install the ChatGPT app first, then press Sign in.")
+            own = os.environ.get("ACF_CLAUDE_INSTALL")  # used by the tests
+            proc = subprocess.Popen(json.loads(own) if own else CLAUDE_INSTALL, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=claude_env())
+            if not _signin_set(n, proc=proc):
+                proc.kill()
+                return
+            try:
+                code = proc.wait(timeout=600)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                code = 1
+            forget_status()
+            if code != 0 or not claude_cmd():
+                raise ProjectError("Claude Code could not be installed. Check the internet connection and try again.")
+            if not _signin_set(n, phase="waiting", proc=None):
+                return
+        if kind == "claude_code":
+            url = claude_login_start()["url"]
+            proc = _LOGIN["proc"]
+        else:
+            url = cli_login_start(kind)["url"]
+            proc = _CLI_LOGIN[kind]
+        if not _signin_set(n, url=url, proc=proc):
+            if proc:
+                proc.kill()
+            return
+        try:
+            if proc:
+                proc.wait(timeout=LOGIN_MAX_SECONDS)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            raise ProjectError("The sign-in was not finished in time. Press Sign in to try again.")
+        forget_status()
+        st = account_status(kind)
+        if not st["logged_in"]:
+            raise ProjectError("The sign-in was not finished. Press Sign in to try again.")
+        if st["api_key"]:
+            raise ProjectError("That account is billed by use. Sign in again with the account that has your plan.")
+        _signin_set(n, phase="done", error=None, url=None, proc=None)
+    except (ProjectError, OSError) as e:
+        _signin_set(n, phase="error", error=str(e) if isinstance(e, ProjectError) else "The sign-in could not be started.", url=None, proc=None)
+
+
 def claude_args(exe: list[str], message: str, pid: str, session: str, resume: bool, mcp_cfg: Path, sys_file: Path) -> list[str]:
     return [
-        *exe, "-p", message,
+        *exe, *CLAUDE_PLAN_ONLY, "-p", message,
         "--output-format", "stream-json", "--verbose",
         "--strict-mcp-config", "--mcp-config", str(mcp_cfg),
         "--tools", "",
@@ -1514,8 +2165,14 @@ async def run_claude_code(pid: str, message: str) -> AsyncIterator[dict]:
     session = session or str(uuid.uuid4())
     # The system prompt is frozen when a session resumes, so the changing fix list goes in the message.
     full_message = f"[Project id: {pid}]\n{state_block(pid)}\n\nThe person says:\n{message}"
+    earlier = history_messages(pid, limit_chars=12000)
+    if earlier and earlier[-1]["role"] == "user":
+        earlier.pop()  # the message being answered
+    conv = "\n\n".join(("Person: " if m["role"] == "user" else "You: ") + m["content"] for m in earlier)
     for attempt in range(2):
-        args = claude_args(info["path"], full_message, pid, session, resume, mcp_cfg, sys_file)
+        # A new session knows nothing of the chat so far, for example after using another AI, so it is sent along.
+        text = full_message if resume or not conv else f"The conversation so far:\n{conv}\n\n{full_message}"
+        args = claude_args(info["path"], text, pid, session, resume, mcp_cfg, sys_file)
         proc = await asyncio.create_subprocess_exec(*args, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE, cwd=str(cwd), env=claude_env(), limit=32 * 1024 * 1024)
         final: dict | None = None
         last_text = ""
@@ -1531,6 +2188,11 @@ async def run_claude_code(pid: str, message: str) -> AsyncIterator[dict]:
                     continue
                 t = ev.get("type")
                 if t == "system" and ev.get("subtype") == "init":
+                    if ev.get("apiKeySource") not in (None, "none"):  # before anything is asked, so nothing is billed
+                        proc.kill()
+                        await proc.wait()
+                        yield {"type": "error", "text": "Stopped before it started. " + PLAN_HELP["claude_code"]}
+                        return
                     errs = ev.get("mcp_server_errors") or [s for s in (ev.get("mcp_servers") or []) if s.get("status") not in ("connected", "ok")]
                     if errs:
                         yield {"type": "error", "text": "Claude Code could not connect to this app's tools. " + scrub(json.dumps(errs))}
@@ -1557,7 +2219,7 @@ async def run_claude_code(pid: str, message: str) -> AsyncIterator[dict]:
         if final.get("is_error"):
             said = str(final.get("result") or err)
             if re.search(r"authenticat|log ?in|oauth|not signed|credential", said, re.I):
-                yield {"type": "error", "text": "Claude Code is not signed in on this computer. Open a terminal, run:  claude auth login  (sign in in the browser), then try again."}
+                yield {"type": "error", "text": "Claude Code is not signed in on this computer. Open AI connection, press Sign in, then try again."}
             else:
                 yield {"type": "error", "text": "Claude Code reported a problem: " + scrub(said, 400)}
             return
@@ -1635,26 +2297,54 @@ def store_codex() -> Path | None:
             return None
 
 
-def cli_cmd(kind: str) -> list[str] | None:
+def cli_places(name: str) -> list[tuple[Path, str]]:
+    """Where a program installed for this person can be when it is not on the PATH (an app started from the Dock or
+    by a service gets a short PATH). Each place comes with the words the page uses for it."""
+    home = Path.home()
+    names = (f"{name}.cmd", f"{name}.exe") if os.name == "nt" else (name,)
+    folders = [Path(os.environ["APPDATA"]) / "npm"] if os.environ.get("APPDATA") else []
+    folders += [home / ".npm-global/bin", home / ".local/bin", Path("/usr/local/bin"), Path("/opt/homebrew/bin"), home / ".volta/bin", home / ".bun/bin", home / "Library/pnpm", home / ".local/share/pnpm"]
+
+    def newest(paths) -> list[Path]:
+        return sorted(paths, key=lambda f: [int(n) for n in re.findall(r"\d+", str(f))], reverse=True)
+
+    folders += newest((home / ".nvm/versions/node").glob("*/bin"))
+    out = [(f / n, "command") for f in folders for n in names]
+    if name == "codex":
+        for apps in (Path("/Applications"), home / "Applications"):  # the Mac apps carry the Codex program inside them
+            for app in ("ChatGPT.app", "Codex.app"):
+                res = apps / app / "Contents/Resources"
+                out += [(res / "codex-cli/bin/codex", app[:-4] + " app"), (res / "codex", app[:-4] + " app")]
+        exe = "codex.exe" if os.name == "nt" else "codex"
+        for editor, label in ((".vscode", "VS Code extension"), (".cursor", "Cursor extension"), (".windsurf", "Windsurf extension")):
+            out += [(f, label) for f in newest((home / editor / "extensions").glob(f"openai.chatgpt-*/bin/*/{exe}"))]
+    return out
+
+
+def cli_find(kind: str) -> tuple[list[str] | None, str | None]:
+    """The command that starts the program, and where it was found."""
     spec = CLI_KINDS[kind]
     explicit = spec["env"] in os.environ
     v = os.environ.get(spec["env"], spec["name"]).strip()
     if v.startswith("["):
-        return json.loads(v)
+        return json.loads(v), None
     exe = shutil.which(v)
     if exe:
-        return [exe]
-    home = Path.home()
-    names = (f"{v}.cmd", f"{v}.exe") if os.name == "nt" else (v,)
-    for folder in (Path(os.environ.get("APPDATA", "")) / "npm", home / ".npm-global" / "bin", home / ".local" / "bin", Path("/usr/local/bin"), Path("/opt/homebrew/bin")):
-        for n in names:
-            if (folder / n).is_file():
-                return [str(folder / n)]
-    if kind == "codex" and not explicit:
+        return [exe], "command"
+    if explicit:
+        return None, None
+    for path, label in cli_places(v):
+        if path.is_file() and os.access(path, os.X_OK):
+            return [str(path)], label
+    if kind == "codex":
         p = store_codex()
         if p:
-            return [str(p)]
-    return None
+            return [str(p)], "ChatGPT app"
+    return None, None
+
+
+def cli_cmd(kind: str) -> list[str] | None:
+    return cli_find(kind)[0]
 
 
 def cli_env(kind: str) -> dict[str, str]:
@@ -1665,6 +2355,9 @@ def cli_env(kind: str) -> dict[str, str]:
             env.pop(k, None)
     for k in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENROUTER_API_KEY", "XAI_API_KEY"):
         env.pop(k, None)
+    exe = cli_cmd(kind)
+    if exe and Path(exe[0]).is_absolute():  # a program installed with npm needs the node that sits next to it
+        env["PATH"] = str(Path(exe[0]).parent) + os.pathsep + env.get("PATH", "")
     return env
 
 
@@ -1679,14 +2372,10 @@ def cli_info(kind: str, fresh: bool = False) -> dict:
     key = os.environ.get(CLI_KINDS[kind]["env"])
     if c and not fresh and c["at"] > now - 10 and c["key"] == key:
         return c["v"]
-    exe = cli_cmd(kind)
-    info: dict[str, Any] = {"installed": bool(exe), "path": exe, "logged_in": None}
+    exe, source = cli_find(kind)
+    info: dict[str, Any] = {"installed": bool(exe), "path": exe, "source": source, "logged_in": None}
     if exe and kind == "codex":
-        try:
-            r = subprocess.run([*exe, "login", "status"], capture_output=True, text=True, timeout=20, env=cli_env(kind), stdin=subprocess.DEVNULL)
-            info["logged_in"] = r.returncode == 0
-        except Exception:
-            info["logged_in"] = None
+        info["logged_in"] = account_status(kind)["logged_in"]
     elif exe and kind == "gemini":
         info["logged_in"] = True if gemini_creds_file().is_file() else None  # there is no status command: a saved login is a good sign, its absence is "unknown"
     _CLI_CACHE[kind] = {"at": now, "v": info, "key": key}
@@ -1695,7 +2384,7 @@ def cli_info(kind: str, fresh: bool = False) -> dict:
 
 def public_cli_info(kind: str, fresh: bool = False) -> dict:
     i = cli_info(kind, fresh)
-    return {"installed": i["installed"], "logged_in": i["logged_in"]}
+    return {"installed": i["installed"], "logged_in": i["logged_in"], "source": i["source"]}
 
 
 def cli_login_start(kind: str) -> dict:
@@ -1895,11 +2584,43 @@ async def run_cli_engine(kind: str, pid: str, message: str) -> AsyncIterator[dic
 
 # ============================================================================ chat: the one entry point
 _BUSY: set[str] = set()
+_STOP: dict[str, asyncio.Event] = {}  # set by the Stop button
 
 
 def ai_settings() -> dict:
     return {"engine": setting("ai.engine", "api"), "provider": setting("ai.provider", "anthropic"), "model": setting("ai.model", ""), "base_url": setting("ai.base_url", ""),
             "cli_model": {k: setting(f"ai.model.{k}", "") for k in CLI_KINDS}}
+
+
+def not_ready(pid: str) -> str | None:
+    """Why the AI cannot be asked anything yet: the code must be cloned and an AI must be connected. None when both are done."""
+    r = q("SELECT status FROM projects WHERE id=?", (pid,), one=True)
+    if r and r["status"] == "cloning":
+        return "The project is still being cloned. Wait until it is ready."
+    if not r or r["status"] != "ready" or not (CFG["work"] / pid).is_dir():
+        return "This project's code is not on this computer. Remove the project and add it again."
+    s = ai_settings()
+    if s["engine"] == "claude_code" or s["engine"] in CLI_KINDS:
+        claude = s["engine"] == "claude_code"
+        info = claude_info() if claude else cli_info(s["engine"])
+        if not info["installed"] or info["logged_in"] is False:  # perhaps the person has just signed in: do not trust a remembered "no"
+            forget_status()
+            info = claude_info() if claude else cli_info(s["engine"])
+        name = "Claude Code" if claude else CLI_KINDS[s["engine"]]["label"]
+        if not info["installed"]:
+            return f"No AI is connected: {name} was not found on this computer. Open AI connection to choose another."
+        if info["logged_in"] is False:  # None means it cannot be told, so the run itself will say
+            return f"No AI is connected: {name} is not signed in on this computer. Open AI connection and press Sign in."
+        if s["engine"] in PLAN_HELP and account_status(s["engine"])["api_key"]:
+            forget_status()  # perhaps the person has just switched
+            if account_status(s["engine"])["api_key"]:
+                return "No AI is connected. " + PLAN_HELP[s["engine"]]
+        return None
+    prov = PROVIDERS.get(s["provider"]) or {}
+    local = bool(re.match(r"^https?://(localhost|127\.|\[::1\])", s["base_url"] or prov.get("base") or ""))
+    if not (s["model"] or prov.get("default_model")) or not (VAULT.has("ai", "api_key") or local):
+        return "No AI is connected. Open AI connection first."
+    return None
 
 
 async def chat_events(pid: str, message: str) -> AsyncIterator[dict]:
@@ -1992,6 +2713,7 @@ def project_json(r: sqlite3.Row) -> dict:
         "secrets_set": {"ssh_key": VAULT.has(pid, "ssh_key"), "deploy_password": VAULT.has(pid, "deploy_password"), "deploy_key": VAULT.has(pid, "deploy_key")},
         "needs_deploy_secret": d.get("protocol") in ("sftp", "ftp", "ftps") and not (VAULT.has(pid, "deploy_password") or VAULT.has(pid, "deploy_key")),
         "claude_session": bool(r["claude_session"]),
+        "busy": pid in _BUSY,
         "test": test_summary(pid) if r["status"] == "ready" else None,
         "has_report": bool(q("SELECT 1 FROM reports WHERE project_id=? LIMIT 1", (pid,), one=True)) if r["status"] == "ready" else False,
         "mcp_url": f"http://127.0.0.1:{CFG['mcp_port']}/mcp",
@@ -2022,11 +2744,15 @@ def parse_deploy(d: dict) -> dict:
 
 async def api_state(request: Request) -> Response:
     s = ai_settings()
+    if request.query_params.get("fresh") == "1":
+        forget_status()
+    claude = await asyncio.to_thread(claude_info)
     return JSONResponse({
         "projects": [project_json(r) for r in q("SELECT * FROM projects ORDER BY created DESC")],
         "ai": {**s, "api_key_set": VAULT.has("ai", "api_key"), "providers": {k: {"label": v["label"], "default_model": v["default_model"], "base": v["base"]} for k, v in PROVIDERS.items()}},
-        "claude_code": {k: claude_info()[k] for k in ("installed", "logged_in")},
+        "claude_code": {k: claude[k] for k in ("installed", "logged_in")},
         "cli": {k: await asyncio.to_thread(public_cli_info, k, request.query_params.get("fresh") == "1") for k in CLI_KINDS},
+        "accounts": {k: await asyncio.to_thread(account_status, k) for k in ("claude_code", "codex")},
         "mcp_url": f"http://127.0.0.1:{CFG['mcp_port']}/mcp",
     })
 
@@ -2037,11 +2763,20 @@ async def api_create_project(request: Request) -> Response:
         name = str(b.get("name") or "").strip()[:80]
         if not name:
             raise ProjectError("Give the project a name.")
-        url = validate_repo_url(str(b.get("repo_url") or ""))
+        folder = check_folder(str(b["folder"])) if b.get("folder") else None
+        url = str(folder) if folder else validate_repo_url(str(b.get("repo_url") or ""))
         branch = str(b.get("branch") or "").strip()
         if branch.startswith("-") or not re.fullmatch(r"[\w./-]*", branch):
             raise ProjectError("That branch name is not valid.")
-        deploy = parse_deploy(b.get("deploy") or {})
+        deploy = parse_deploy(b["deploy"]) if b.get("deploy") else {}  # can be given later, when the person deploys
+        gh_token = None
+        if b.get("github") is True and not folder:
+            gh_token, gh_url = VAULT.get("github", "token"), github_https(url)
+            if not gh_token:
+                raise ProjectError("GitHub is not connected any more. Connect it again.")
+            if not gh_url:
+                raise ProjectError("That is not a repository on github.com.")
+            url = gh_url
     except ProjectError as e:
         return jerr(str(e))
     pid = pysecrets.token_urlsafe(24)
@@ -2053,13 +2788,58 @@ async def api_create_project(request: Request) -> Response:
     VAULT.set(pid, "deploy_key_passphrase", str(dep.get("passphrase") or ""))
     x("INSERT INTO projects(id,name,repo_url,branch,status,deploy,created) VALUES(?,?,?,?,?,?,?)", (pid, name, sanitize_repo_url(url), branch, "cloning", json.dumps(deploy), time.time()))
     try:
-        real_branch = await asyncio.to_thread(clone_repo, pid, url, branch or None, ssh_key or None)
+        left_out = 0
+        if folder:
+            real_branch, left_out = await asyncio.to_thread(copy_folder, pid, folder)
+        else:
+            real_branch = await asyncio.to_thread(clone_repo, pid, url, branch or None, ssh_key or None, gh_token)
     except ProjectError as e:
         x("DELETE FROM projects WHERE id=?", (pid,))
         VAULT.clear(pid)
         return jerr(str(e))
     x("UPDATE projects SET status='ready', branch=? WHERE id=?", (real_branch, pid))
-    return JSONResponse(project_json(project_row(pid)))
+    return JSONResponse({**project_json(project_row(pid)), "left_out": left_out})
+
+
+async def api_pick_folder(request: Request) -> Response:
+    if (request.client.host if request.client else "") not in ("127.0.0.1", "::1", "localhost", "testclient"):
+        return jerr("The folder window opens on the computer that runs this app. Type the folder's path instead.")
+    try:
+        return JSONResponse({"path": await asyncio.to_thread(pick_folder)})
+    except ProjectError as e:
+        return jerr(str(e))
+
+
+async def github_callback(request: Request) -> Response:
+    g = request.query_params
+    problem = await asyncio.to_thread(github_web_finish, g.get("state", ""), g.get("code", ""), "error" in g)
+    text = html.escape(problem) if problem else "GitHub is connected. You can close this tab and go back to the app."
+    return Response(f"<!DOCTYPE html><meta charset=utf-8><meta name=viewport content='width=device-width'><title>GitHub</title><body style='font:16px system-ui;max-width:30em;margin:20vh auto;padding:0 20px'><p>{text}</p>",
+                    media_type="text/html", headers={"Cache-Control": "no-store"}, status_code=400 if problem else 200)
+
+
+async def api_github(request: Request) -> Response:
+    act = request.path_params.get("act")
+    try:
+        if act == "repos" and request.method == "GET":
+            return JSONResponse({"repos": await asyncio.to_thread(github_repos)})
+        if act == "branches" and request.method == "GET":
+            return JSONResponse({"branches": await asyncio.to_thread(github_branches, request.query_params.get("repo", ""))})
+        if act == "accounts" and request.method == "GET":
+            return JSONResponse({"accounts": [] if github_web() else await asyncio.to_thread(github_accounts)})
+        if act == "use" and request.method == "POST":
+            return JSONResponse(await asyncio.to_thread(github_use, str((await body_json(request)).get("login") or "")))
+        if act == "connect" and request.method == "POST" and github_web():
+            return JSONResponse(github_web_start(f"http://{request.headers['host']}"))  # the host was checked by Guard
+        if act == "connect" and request.method == "POST":
+            return JSONResponse(await asyncio.to_thread(github_connect))
+        if act == "disconnect" and request.method == "POST":
+            github_forget()
+        elif act:
+            return jerr("Unknown action.", 404)
+    except ProjectError as e:
+        return jerr(str(e))
+    return JSONResponse(github_state())
 
 
 async def api_delete_project(request: Request) -> Response:
@@ -2074,6 +2854,8 @@ async def api_delete_project(request: Request) -> Response:
         x(f"DELETE FROM {t} WHERE project_id=?", (pid,))
     x("DELETE FROM projects WHERE id=?", (pid,))
     VAULT.clear(pid)
+    x("DELETE FROM settings WHERE key IN (?,?)", (f"preview.{pid}", f"preview.tried.{pid}"))
+    threading.Thread(target=PREVIEWS.forget, args=(pid,), daemon=True).start()
     return JSONResponse({"ok": True})
 
 
@@ -2120,6 +2902,19 @@ async def api_ai(request: Request) -> Response:
     if "api_key" in b:
         VAULT.set("ai", "api_key", str(b["api_key"] or ""))
     return JSONResponse({**ai_settings(), "api_key_set": VAULT.has("ai", "api_key")})
+
+
+async def api_signin(request: Request) -> Response:
+    if request.method == "GET":
+        return JSONResponse(signin_state())
+    act = request.path_params["act"]
+    if act == "cancel":
+        return JSONResponse(await asyncio.to_thread(signin_cancel))
+    if act not in PLAN_HELP:
+        return jerr("Unknown program.", 404)
+    if (request.client.host if request.client else "") not in ("127.0.0.1", "::1", "localhost", "testclient"):
+        return jerr("The sign-in opens on the computer that runs this app. Press Sign in there.")
+    return JSONResponse(await asyncio.to_thread(signin_start, act))
 
 
 async def api_cli_login(request: Request) -> Response:
@@ -2172,28 +2967,79 @@ async def api_chat_reset(request: Request) -> Response:
 async def api_chat(request: Request) -> Response:
     pid = request.path_params["pid"]
     try:
-        project_row(pid)
+        project_row(pid, ready=False)
         b = await body_json(request)
     except ToolError:
         return jerr("No such project.", 404)
     except ProjectError as e:
         return jerr(str(e))
     shown = message = str(b.get("message") or "").strip()
+    may_fix = True
+    if q("SELECT status FROM projects WHERE id=?", (pid,), one=True)["status"] != "ready":
+        return jerr(str(not_ready(pid)), 409)
     if b.get("preset") == "full_check":
-        message, shown = FULL_CHECK, FULL_CHECK_LABEL
+        try:
+            message, shown, may_fix = check_message(pid, b.get("options"))
+        except ProjectError as e:
+            return jerr(str(e))
+    elif b.get("preset") == "run_setup":
+        message, shown = RUN_SETUP, RUN_SETUP_LABEL
     elif not message or len(message) > 8000:
         return jerr("Write a message of up to 8000 characters.")
+    problem = await asyncio.to_thread(not_ready, pid)
+    if problem:
+        return jerr(problem, 409)
     if pid in _BUSY:
         return jerr("A chat is already running for this project. Wait for it to finish.", 409)
+    if b.get("preset") == "run_setup":
+        set_setting(f"preview.tried.{pid}", "1")  # the page starts this by itself only once for a project
     _BUSY.add(pid)
+    if not may_fix:
+        _REPORT_ONLY.add(pid)
+
+    stop = _STOP[pid] = asyncio.Event()
+
+    async def events() -> AsyncIterator[dict]:
+        """The engine runs in its own task, so Stop can cancel it even while it is silent."""
+        out: asyncio.Queue = asyncio.Queue()
+
+        async def run() -> None:
+            try:
+                async with contextlib.aclosing(chat_events(pid, message)) as evs:
+                    async for ev in evs:
+                        out.put_nowait(ev)
+            except Exception as e:  # raised again below, where it is reported
+                out.put_nowait(e)
+            else:
+                out.put_nowait(None)
+
+        task, stopped = asyncio.create_task(run()), asyncio.create_task(stop.wait())
+        try:
+            while True:
+                nxt = asyncio.create_task(out.get())
+                await asyncio.wait({nxt, stopped}, return_when=asyncio.FIRST_COMPLETED)
+                if stop.is_set():
+                    nxt.cancel()
+                    yield {"type": "stopped", "text": "Stopped."}
+                    return
+                ev = nxt.result()
+                if ev is None:
+                    return
+                if isinstance(ev, Exception):
+                    raise ev
+                yield ev
+        finally:
+            stopped.cancel()
+            task.cancel()
+            await asyncio.wait({task}, timeout=10)
 
     async def stream() -> AsyncIterator[bytes]:
         try:
             x("INSERT INTO chat(project_id,role,kind,content,ts) VALUES(?,?,?,?,?)", (pid, "user", "msg", shown, time.time()))
-            yield (json.dumps({"type": "start"}) + "\n").encode()
+            yield (json.dumps({"type": "start", "text": shown}) + "\n").encode()
             reply = False
             try:
-                async for ev in chat_events(pid, message):
+                async for ev in events():
                     if ev["type"] == "reply":
                         x("INSERT INTO chat(project_id,role,kind,content,ts) VALUES(?,?,?,?,?)", (pid, "assistant", "msg", ev["text"], time.time()))
                         reply = True
@@ -2206,8 +3052,39 @@ async def api_chat(request: Request) -> Response:
             yield (json.dumps({"type": "done", "reply": reply, "fixes": fix_counts(pid)}) + "\n").encode()
         finally:
             _BUSY.discard(pid)
+            _REPORT_ONLY.discard(pid)
+            _STOP.pop(pid, None)
 
     return StreamingResponse(stream(), media_type="application/x-ndjson")
+
+
+async def api_chat_stop(request: Request) -> Response:
+    ev = _STOP.get(request.path_params["pid"])
+    if ev:
+        ev.set()
+    return JSONResponse({"stopping": bool(ev)})
+
+
+async def api_files(request: Request) -> Response:
+    """The working copy, read only, with approved fixes in it. Secret files are never shown, the same as for the AI."""
+    pid, rel = request.path_params["pid"], request.query_params.get("path")
+
+    def read() -> dict:
+        root = project_dir(pid)
+        if rel is None:
+            names = [r for _, r in walk_files(root) if not SECRET_FILE.search(r)]
+            return {"files": names[:5000], "total": len(names)}
+        full, posix = resolve_in_project(root, rel)
+        if not full.is_file():
+            raise ToolError("That file does not exist.")
+        if full.stat().st_size > 500_000:
+            raise ToolError("That file is too large to show here.")
+        return {"path": posix, "text": read_text(full)}
+
+    try:
+        return JSONResponse(await asyncio.to_thread(read))
+    except ToolError as e:
+        return jerr(str(e), 404)
 
 
 async def api_fixes(request: Request) -> Response:
@@ -2224,8 +3101,12 @@ async def api_fix_action(request: Request) -> Response:
     try:
         fid = int(request.path_params["fid"])
         action = request.path_params["action"]
-        fn = {"approve": approve_fix, "reject": reject_fix}[action]
+        fn = {"approve": approve_fix, "reject": reject_fix, "undo": undo_fix}[action]
         res = await asyncio.to_thread(fn, fid)
+        if action != "reject":
+            r = q("SELECT project_id, file FROM fixes WHERE id=?", (fid,), one=True)
+            _FOUND.pop(r["project_id"], None)
+            await asyncio.to_thread(PREVIEWS.sync, r["project_id"], CFG["work"] / r["project_id"], r["file"], VAULT.get(r["project_id"], "preview_env") or "")
     except KeyError:
         return jerr("Unknown action.", 404)
     except ValueError as e:  # includes ToolError
@@ -2270,8 +3151,265 @@ async def api_deploy(request: Request) -> Response:
         project_row(pid)
     except ToolError:
         return jerr("No such project.", 404)
-    res = await asyncio.to_thread(deploy_project, pid)
+    try:
+        res = await asyncio.to_thread(deploy_project, pid)
+    except ProjectError as e:
+        return jerr(str(e), 409)
     return JSONResponse(res)
+
+
+async def api_target(request: Request) -> Response:
+    """Set or change where the project is deployed. A login is only ever used for the server it was typed for."""
+    pid = request.path_params["pid"]
+    try:
+        old = json.loads(project_row(pid)["deploy"])
+        b = await body_json(request)
+        new = parse_deploy(b)
+    except ToolError:
+        return jerr("No such project.", 404)
+    except ProjectError as e:
+        return jerr(str(e))
+    same = all(old.get(k) == new.get(k) for k in ("protocol", "host", "port", "user"))
+    if same and old.get("host_key"):
+        new["host_key"] = old["host_key"]
+    given = {name: str(b.get(src) or "") for src, name in (("password", "deploy_password"), ("private_key", "deploy_key"), ("passphrase", "deploy_key_passphrase"))}
+    if not same or given["deploy_password"] or given["deploy_key"]:
+        for name, v in given.items():
+            VAULT.set(pid, name, v)
+    x("UPDATE projects SET deploy=? WHERE id=?", (json.dumps(new), pid))
+    return JSONResponse(project_json(project_row(pid)))
+
+
+# ---------------------------------------------------------------- connect the person's own AI app: plugin, skill, public address
+_TUNNEL: dict[str, Any] = {"proc": None, "url": None, "lines": []}
+_TUNNEL_LOCK = threading.Lock()
+
+
+_FOUND: dict[str, tuple[float, dict]] = {}
+
+
+def preview_plan(pid: str) -> dict:
+    """How to install and start the project: what the person or the AI set, else what the files tell."""
+    at, found = _FOUND.get(pid, (0.0, {}))
+    if at < time.time() - 15:
+        found = preview.detect(project_dir(pid)) or {}
+        _FOUND[pid] = (time.time(), found)
+    own = json.loads(setting(f"preview.{pid}") or "{}")
+    if own.get("kind") == "composer":  # saved by an earlier version
+        own["kind"] = "php"
+    return {"kind": "node", "version": "", "command": "", "dir": ".", "port": preview.PORT, "hot": False, "packages": [], "extensions": [], "services": [], "db": {}, "env": {}, **found, **own, "found": bool(found), "own": bool(own), "by": own.get("by") or ("person" if own else "app")}
+
+
+def preview_folder(pid: str, folder: str) -> str:
+    folder = str(folder or ".").strip().strip("/") or "."
+    if folder != "." and (".." in folder.split("/") or not (project_dir(pid) / folder).is_dir()):
+        raise ToolError("That folder is not in this project.")
+    return folder
+
+
+def preview_json(pid: str, logs: bool) -> dict:
+    plan = preview_plan(pid)
+    kinds = preview.KINDS
+    needs = [f"{kinds[plan['kind']]['label']} {plan['version']}".strip(), *(preview.SERVICES[x]["label"] for x in plan["services"])] if plan["command"] else []
+    out = {**PREVIEWS.state(pid), "docker": preview.docker_status(), "plan": {k: plan[k] for k in ("kind", "version", "command", "dir", "port", "services", "packages", "found", "own", "by")}, "needs": needs,
+           "missing": [n for n in preview.finder.settings(plan, "")[1] if n not in preview.parse_env(VAULT.get(pid, "preview_env") or "") and n not in plan["env"]] if plan["command"] else [],
+           "parts": plan.get("parts") or [], "ai_tried": setting(f"preview.tried.{pid}") == "1", "env_set": VAULT.has(pid, "preview_env")}
+    if logs:
+        out["logs"] = PREVIEWS.logs(pid)
+    return out
+
+
+def preview_settings(pid: str, b: dict) -> None:
+    if b.get("reset"):
+        x("DELETE FROM settings WHERE key IN (?,?)", (f"preview.{pid}", f"preview.tried.{pid}"))
+        return
+    if "command" in b:
+        try:
+            port = int(b.get("port") or preview.PORT)
+        except (TypeError, ValueError):
+            port = 0
+        now = preview_plan(pid)
+        words = lambda v: [w for w in re.split(r"[\s,]+", str(v or "").strip()) if w]  # noqa: E731
+        own = {k: now[k] for k in ("extensions", "db", "env", "packages", "services")}
+        own.update(kind=str(b.get("kind") or ""), command=str(b["command"] or "").strip(), version=str(b.get("version") or "").strip(), port=port, hot=False, dir=preview_folder(pid, b.get("dir")))
+        if "packages" in b:
+            own["packages"] = words(b["packages"])
+        if "services" in b:
+            own["services"] = b["services"] if isinstance(b["services"], list) else words(b["services"])
+        if "\n" in own["command"]:
+            raise ProjectError("Give the start command on one line.")
+        preview.check_plan(own)
+        set_setting(f"preview.{pid}", json.dumps(own))
+    if b.get("env") is not None and (b["env"] or b.get("env_clear")):
+        preview.parse_env(str(b["env"]))
+        VAULT.set(pid, "preview_env", str(b["env"]))
+
+
+async def api_preview(request: Request) -> Response:
+    pid, act = request.path_params["pid"], request.path_params.get("act")
+    try:
+        project_row(pid)
+        if request.method == "POST":
+            if act == "stop":
+                if PREVIEWS.s["pid"] == pid:
+                    await asyncio.to_thread(PREVIEWS.stop)
+            elif act == "start":
+                b = await body_json(request)
+                await asyncio.to_thread(preview_settings, pid, b)
+                plan = await asyncio.to_thread(preview_plan, pid)
+                await asyncio.to_thread(PREVIEWS.start, pid, project_dir(pid), plan, VAULT.get(pid, "preview_env") or "", bool(b.get("boot")))
+            else:
+                return jerr("Unknown action.", 404)
+        return JSONResponse(await asyncio.to_thread(preview_json, pid, request.query_params.get("logs") == "1"))
+    except ToolError as e:
+        return jerr(str(e), 400 if "folder" in str(e) else 404)
+    except (ProjectError, preview.PreviewError) as e:
+        return jerr(str(e))
+
+
+async def api_docker_start(request: Request) -> Response:
+    try:
+        await asyncio.to_thread(preview.boot_docker)
+    except preview.PreviewError as e:
+        return jerr(str(e))
+    return JSONResponse({"docker": preview.docker_status(fresh=True)})
+
+
+def skill_text() -> str:
+    return (HERE / "skills" / "ai-code-fix" / "SKILL.md").read_text(encoding="utf-8")
+
+
+def build_plugin() -> Path:
+    """A small plugin marketplace with one plugin: the skill, and the address of this app's MCP server."""
+    root = CFG["data"] / "connect"
+    about = "Check a project with AI Code Fix, propose fixes and save a report. You approve and deploy in the app."
+    files = {
+        ".claude-plugin/marketplace.json": json.dumps({"name": "ai-code-fix", "description": about, "owner": {"name": "AI Code Fix"}, "plugins": [{"name": "ai-code-fix", "source": "./plugin", "description": about}]}, indent=2),
+        "plugin/.claude-plugin/plugin.json": json.dumps({"name": "ai-code-fix", "version": "1.0.0", "description": about, "author": {"name": "AI Code Fix"}}, indent=2),
+        "plugin/.mcp.json": json.dumps({"mcpServers": {"ai-code-fix": {"type": "http", "url": f"http://127.0.0.1:{CFG['mcp_port']}/mcp"}}}, indent=2),
+        "plugin/skills/ai-code-fix/SKILL.md": skill_text(),
+    }
+    for rel, text in files.items():
+        f = root / rel
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(text, encoding="utf-8")
+    return root
+
+
+def connect_install(app: str) -> dict:
+    """Add this app to Claude Code (as a plugin) or Codex (as an MCP server), with their own commands. Runs only on a click."""
+    if app == "claude":
+        exe, env, label = claude_cmd(), claude_env(), "Claude Code"
+        steps = [["plugin", "marketplace", "add", str(build_plugin())], ["plugin", "install", "ai-code-fix@ai-code-fix"]]
+    else:
+        exe, env, label = cli_cmd("codex"), cli_env("codex"), "Codex"
+        steps = [["mcp", "add", "ai-code-fix", "--url", f"http://127.0.0.1:{CFG['mcp_port']}/mcp"]]
+    if not exe:
+        raise ProjectError(f"{label} was not found on this computer.")
+    for args in steps:
+        try:
+            r = subprocess.run([*exe, *args], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, env=env, stdin=subprocess.DEVNULL, cwd=str(CFG["claude_cwd"]))
+        except (OSError, subprocess.TimeoutExpired) as e:
+            raise ProjectError(f"{label} did not answer. " + scrub(e, 200))
+        said = (r.stderr or "") + (r.stdout or "")
+        if r.returncode != 0 and not re.search(r"already (installed|added|exists|on disk)", said, re.I):
+            raise ProjectError(f"{label} could not add it. " + scrub(said, 300))
+    return {"ok": True}
+
+
+def cloudflared_cmd() -> list[str] | None:
+    v = os.environ.get("ACF_CLOUDFLARED_BIN", "cloudflared").strip()
+    if v.startswith("["):
+        return json.loads(v)
+    exe = shutil.which(v) or next((str(p) for p, _ in cli_places(v) if p.is_file()), None)
+    return [exe] if exe else None
+
+
+def tunnel_state() -> dict:
+    p = _TUNNEL["proc"]
+    url = _TUNNEL["url"] if p and p.poll() is None else None
+    return {"installed": bool(cloudflared_cmd()), "url": f"{url}/mcp" if url else None}
+
+
+def tunnel_stop() -> None:
+    with _TUNNEL_LOCK:
+        p = _TUNNEL["proc"]
+        if p and p.poll() is None:
+            p.terminate()
+            try:
+                p.wait(5)
+            except subprocess.TimeoutExpired:
+                p.kill()
+        _TUNNEL.update(proc=None, url=None, lines=[])
+
+
+atexit.register(tunnel_stop)
+
+
+def tunnel_start() -> dict:
+    """A temporary public address for the MCP server only (never the control page), until Stop or the app ends."""
+    exe = cloudflared_cmd()
+    if not exe:
+        raise ProjectError("cloudflared is not installed on this computer. On a Mac, install it with:  brew install cloudflared")
+    if tunnel_state()["url"]:
+        return tunnel_state()
+    tunnel_stop()
+    with _TUNNEL_LOCK:
+        port = CFG["mcp_port"]
+        empty = CFG["data"] / "connect" / "cloudflared.yml"  # the person's own cloudflared settings must not be mixed in
+        empty.parent.mkdir(parents=True, exist_ok=True)
+        empty.write_text("", encoding="utf-8")
+        # The MCP server only answers requests addressed to localhost, so the tunnel has to say so.
+        proc = subprocess.Popen([*exe, "tunnel", "--config", str(empty), "--no-autoupdate", "--url", f"http://127.0.0.1:{port}", "--http-host-header", f"localhost:{port}"],
+                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", env=clean_env())
+        lines: list[str] = []
+        _TUNNEL.update(proc=proc, url=None, lines=lines)
+
+        def reader() -> None:
+            assert proc.stdout is not None
+            for line in proc.stdout:
+                lines.append(line.strip())
+                del lines[:-20]
+                m = re.search(r"https://(?!api\.)[a-z0-9-]+\.trycloudflare\.com", line)
+                if m and _TUNNEL["proc"] is proc and not _TUNNEL["url"]:
+                    _TUNNEL["url"] = m.group(0)
+
+        threading.Thread(target=reader, daemon=True).start()
+    for _ in range(300):
+        if _TUNNEL["url"]:
+            return tunnel_state()
+        if proc.poll() is not None:
+            break
+        time.sleep(0.1)
+    said = scrub(" ".join(lines[-3:]), 300)
+    tunnel_stop()
+    raise ProjectError("Could not create a public address. " + said)
+
+
+async def api_connect(request: Request) -> Response:
+    return JSONResponse({"tunnel": await asyncio.to_thread(tunnel_state)})
+
+
+async def api_connect_do(request: Request) -> Response:
+    act = request.path_params["act"]
+    try:
+        if act in ("claude", "codex"):
+            return JSONResponse(await asyncio.to_thread(connect_install, act))
+        if act == "start":
+            return JSONResponse({"tunnel": await asyncio.to_thread(tunnel_start)})
+        if act == "stop":
+            await asyncio.to_thread(tunnel_stop)
+            return JSONResponse({"tunnel": tunnel_state()})
+    except ProjectError as e:
+        return jerr(str(e))
+    return jerr("Unknown action.", 404)
+
+
+async def api_skill_zip(request: Request) -> Response:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("ai-code-fix/SKILL.md", skill_text())
+    return Response(buf.getvalue(), media_type="application/zip", headers={"Content-Disposition": 'attachment; filename="ai-code-fix-skill.zip"'})
 
 
 async def index(request: Request) -> Response:
@@ -2329,7 +3467,7 @@ class Guard:
                     hdrs = [(k, v) for k, v in msg.get("headers", []) if k.lower() not in (b"x-content-type-options", b"x-frame-options", b"content-security-policy", b"referrer-policy")]
                     hdrs += [
                         (b"x-content-type-options", b"nosniff"), (b"x-frame-options", b"DENY"), (b"referrer-policy", b"no-referrer"),
-                        (b"content-security-policy", b"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'"),
+                        (b"content-security-policy", b"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src http://127.0.0.1:*; frame-ancestors 'none'; object-src 'none'; base-uri 'none'"),
                     ]
                     msg = {**msg, "headers": hdrs}
                 await send(msg)
@@ -2348,19 +3486,40 @@ def build_control_app() -> Starlette:
         Route("/api/projects/{pid}/secrets", api_secrets, methods=["POST"]),
         Route("/api/projects/{pid}/chat", api_chat, methods=["POST"]),
         Route("/api/projects/{pid}/chat/history", api_chat_history),
+        Route("/api/projects/{pid}/chat/stop", api_chat_stop, methods=["POST"]),
+        Route("/api/projects/{pid}/files", api_files),
         Route("/api/projects/{pid}/chat/reset", api_chat_reset, methods=["POST"]),
         Route("/api/projects/{pid}/fixes", api_fixes),
         Route("/api/projects/{pid}/report", api_report),
         Route("/api/projects/{pid}/test", api_test, methods=["GET", "POST"]),
+        Route("/api/docker/start", api_docker_start, methods=["POST"]),
+        Route("/api/projects/{pid}/preview", api_preview),
+        Route("/api/projects/{pid}/preview/{act}", api_preview, methods=["POST"]),
+        Route("/api/projects/{pid}/target", api_target, methods=["POST"]),
         Route("/api/projects/{pid}/deploy", api_deploy, methods=["POST"]),
         Route("/api/fixes/{fid}/{action}", api_fix_action, methods=["POST"]),
+        Route("/api/folder/pick", api_pick_folder, methods=["POST"]),
+        Route("/github/callback", github_callback),
+        Route("/api/github", api_github),
+        Route("/api/github/{act}", api_github, methods=["GET", "POST"]),
+        Route("/api/connect", api_connect),
+        Route("/api/connect/skill.zip", api_skill_zip),
+        Route("/api/connect/{act}", api_connect_do, methods=["POST"]),
         Route("/api/ai", api_ai, methods=["POST"]),
+        Route("/api/signin", api_signin),
+        Route("/api/signin/{act}", api_signin, methods=["POST"]),
         Route("/api/cli/{kind}/login", api_cli_login, methods=["POST"]),
         Route("/api/claude/login", api_claude_login, methods=["POST"]),
         Route("/api/claude/login/code", api_claude_code, methods=["POST"]),
         Route("/api/claude/login/cancel", api_claude_cancel, methods=["POST"]),
     ]
-    return Guard(Starlette(routes=routes), CFG["control_port"], CFG["token"] if CFG.get("lan") else None, local_ips() if CFG.get("lan") else None)  # type: ignore[return-value]
+    @contextlib.asynccontextmanager
+    async def lifespan(_app):  # previews left behind by a crash go at the start, the running one at the end
+        threading.Thread(target=PREVIEWS.clean_up, daemon=True).start()
+        yield
+        await asyncio.to_thread(PREVIEWS.clean_up)
+
+    return Guard(Starlette(routes=routes, lifespan=lifespan), CFG["control_port"], CFG["token"] if CFG.get("lan") else None, local_ips() if CFG.get("lan") else None)  # type: ignore[return-value]
 
 
 # ============================================================================ run

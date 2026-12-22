@@ -7,6 +7,8 @@ import sys
 from pathlib import Path
 
 argv = sys.argv[1:]
+if argv[:1] == ["--setting-sources"]:  # the app leaves the person's settings out
+    argv = argv[2:]
 login_file = Path(os.environ["FAKE_CLAUDE_LOGIN"])
 
 if argv[:2] == ["auth", "status"]:
@@ -17,6 +19,11 @@ if argv[:2] == ["auth", "login"]:
     print("Opening browser to sign in…", flush=True)
     print("If the browser didn't open, visit: https://claude.com/cai/oauth/authorize?code=true&client_id=fake&state=abc123", flush=True)
     print("Paste code here if prompted > ", end="", flush=True)
+    if os.environ.get("FAKE_CLAUDE_BROWSER"):  # the person approves in the browser
+        import time
+        time.sleep(0.5)
+        login_file.write_text("yes")
+        sys.exit(0)
     code = sys.stdin.readline().strip()
     if code == "GOODCODE-123456":
         login_file.write_text("yes")

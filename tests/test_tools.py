@@ -16,7 +16,7 @@ def pid_of(project):
 def test_exactly_nine_tools_and_none_can_apply_run_deploy_or_read_credentials(mcp_server):
     tools = mcp_list(mcp_server.url)
     names = sorted(t.name for t in tools)
-    assert names == ["get_project", "get_report", "get_test_results", "list_files", "list_fixes", "propose_fix", "read_file", "save_report", "search_code"]
+    assert names == ["get_preview", "get_project", "get_report", "get_test_results", "list_files", "list_fixes", "propose_fix", "read_file", "save_report", "search_code", "set_run_setup"]
     assert not any(w in n for n in names for w in ("apply", "approve", "deploy", "secret", "credential", "password", "key"))
     for t in tools:
         assert "project_id" in t.inputSchema["required"]

@@ -135,7 +135,7 @@ def test_every_ai_is_told_the_flow_and_the_full_check_asks_for_suggestions(clien
 
 
 def test_the_codex_and_gemini_settings_allow_every_tool_including_the_new_ones():
-    assert set(server.TOOL_NAMES) == {"get_project", "list_files", "read_file", "search_code", "propose_fix", "list_fixes", "save_report", "get_report", "get_test_results"}
+    assert set(server.TOOL_NAMES) == {"get_project", "list_files", "read_file", "search_code", "propose_fix", "list_fixes", "save_report", "get_report", "get_test_results", "get_preview", "set_run_setup"}
     assert server.toml_list(server.TOOL_NAMES).count("'") == 2 * len(server.TOOL_NAMES)
 
 
@@ -232,3 +232,74 @@ def test_the_skill_file_and_readme_match_the_server():
     assert skill.startswith("---\nname: ai-code-fix\n")
     for word in ("Check", "Test", "Deploy", "full_check", "Codex", "Gemini"):
         assert word in readme, word
+
+
+# ---------------------------------------------------------------- undo, stop and the file viewer
+def _fix(pid, old="  return a - b;\n", new="  return a + b;\n"):
+    return json.loads(server.tool_propose_fix(pid, "app.js", old, new, "add() subtracts."))["id"]
+
+
+def test_undo_takes_an_approved_fix_out_and_reopens_a_skipped_one(client, project):
+    pid = project["id"]
+    app = server.CFG["work"] / pid / "app.js"
+    before, fid = app.read_bytes(), _fix(pid)
+    assert client.post(f"/api/fixes/{fid}/undo").status_code == 409  # nothing to undo yet
+    client.post(f"/api/fixes/{fid}/approve")
+    assert app.read_bytes() != before
+    r = client.post(f"/api/fixes/{fid}/undo")
+    assert r.status_code == 200 and r.json()["status"] == "pending" and app.read_bytes() == before
+    client.post(f"/api/fixes/{fid}/reject")
+    assert client.post(f"/api/fixes/{fid}/undo").json()["status"] == "pending" and app.read_bytes() == before
+
+
+def test_undo_refuses_when_the_new_text_is_gone(client, project):
+    pid = project["id"]
+    app, fid = server.CFG["work"] / pid / "app.js", _fix(pid)
+    client.post(f"/api/fixes/{fid}/approve")
+    app.write_text("changed", encoding="utf-8")
+    assert client.post(f"/api/fixes/{fid}/undo").status_code == 409
+    assert app.read_text(encoding="utf-8") == "changed"
+
+
+def test_the_file_viewer_stays_inside_the_project_and_hides_secrets(client, project):
+    u = f"/api/projects/{project['id']}/files"
+    names = client.get(u).json()["files"]
+    assert "app.js" in names and not [n for n in names if server.SECRET_FILE.search(n) or n.startswith((".git/", "node_modules/"))]
+    assert "express" in client.get(u + "?path=app.js").json()["text"]
+    for bad in ("../../data.db", "/etc/passwd", ".git/config", ".env", "nope.js", "src"):
+        assert client.get(u, ).status_code == 200 and client.get(f"{u}?path={bad}").status_code == 404, bad
+    assert client.get("/api/projects/unknown/files").status_code == 404
+
+
+def test_stop_ends_a_silent_chat_and_frees_the_project(client, project, monkeypatch):
+    import asyncio
+    import threading
+    import time
+
+    ended = []
+
+    async def slow(pid, message):
+        try:
+            yield {"type": "step", "text": "reading app.js…"}
+            await asyncio.sleep(60)
+        finally:
+            ended.append(True)
+
+    monkeypatch.setattr(server, "chat_events", slow)
+    pid, got = project["id"], {}
+    client.post("/api/ai", {"api_key": "test-key"})
+    t = threading.Thread(target=lambda: got.update(r=client.stream(f"/api/projects/{pid}/chat", {"message": "hi"})))
+    t.start()
+    for _ in range(100):
+        if pid in server._STOP and client.get("/api/state").json()["projects"][0]["busy"]:
+            break
+        time.sleep(0.05)
+    time.sleep(0.3)
+    loop_stop = server._STOP[pid]
+    # the test client gives every request its own event loop, so wake the chat's loop the thread-safe way
+    loop_stop._loop.call_soon_threadsafe(loop_stop.set) if loop_stop._loop else loop_stop.set()
+    t.join(10)
+    assert not t.is_alive() and ended
+    assert [e["type"] for e in got["r"][1]] == ["start", "step", "stopped", "done"]
+    assert pid not in server._BUSY and pid not in server._STOP
+    assert client.post(f"/api/projects/{pid}/chat/stop").json() == {"stopping": False}

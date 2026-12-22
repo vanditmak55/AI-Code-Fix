@@ -15,6 +15,7 @@ import uvicorn
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import server  # noqa: E402
 
+os.environ["ACF_DOCKER"] = "none"  # the tests never touch the real Docker
 CONTROL_PORT = 8001  # the guard is built around this port, so the tests use the real one
 
 

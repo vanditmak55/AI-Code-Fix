@@ -1,4 +1,5 @@
 """Signing in to Claude Code from the page: link, code, success, and every way it can go wrong."""
+import os
 import json
 import sys
 import time
@@ -102,4 +103,59 @@ def test_chat_with_claude_code_says_plainly_when_not_signed_in(client, project, 
     assert client.post("/api/ai", {"engine": "claude_code"}).status_code == 200
     status, events = client.stream(f"/api/projects/{project['id']}/chat", {"message": "review"})
     err = [e for e in events if e["type"] == "error"]
-    assert err and "not signed in" in err[0]["text"] and "claude auth login" in err[0]["text"]
+    assert err and "not signed in" in err[0]["text"] and "press Sign in" in err[0]["text"]
+
+
+def wait_signin(client, *ends):
+    for _ in range(80):
+        s = client.get("/api/signin").json()
+        if s["phase"] in ends:
+            return s
+        time.sleep(0.1)
+    pytest.fail(f"still {s}")
+
+
+@pytest.fixture()
+def signin(client, fake_claude):
+    yield client
+    server.signin_cancel()
+
+
+def test_one_button_signs_in_through_the_browser(signin, monkeypatch):
+    monkeypatch.setenv("FAKE_CLAUDE_BROWSER", "1")
+    assert signin.post("/api/signin/claude_code").json()["phase"] == "waiting"
+    assert wait_signin(signin, "done", "error")["phase"] == "done"
+    assert signin.get("/api/state?fresh=1").json()["claude_code"]["logged_in"] is True
+    assert signin.post("/api/signin/gemini").status_code == 404
+
+
+def test_the_browser_sign_in_can_be_cancelled_and_a_stopped_one_is_reported(signin):
+    signin.post("/api/signin/claude_code")
+    for _ in range(50):
+        if signin.get("/api/signin").json()["url"]:
+            break
+        time.sleep(0.1)
+    proc = server._SIGNIN["proc"]
+    assert signin.post("/api/signin/cancel").json()["phase"] == "idle"
+    proc.wait(timeout=5)
+    time.sleep(0.3)
+    assert signin.get("/api/signin").json() == {"kind": None, "phase": "idle", "error": None, "url": None}
+    signin.post("/api/signin/claude_code")
+    for _ in range(50):
+        if signin.get("/api/signin").json()["url"]:
+            break
+        time.sleep(0.1)
+    server._SIGNIN["proc"].kill()
+    assert "not finished" in wait_signin(signin, "error", "done")["error"]
+
+
+def test_a_missing_claude_code_is_installed_first(signin, tmp_path, monkeypatch):
+    real, found = os.environ["ACF_CLAUDE_BIN"], tmp_path / "installed"
+    monkeypatch.setattr(server, "claude_cmd", lambda: json.loads(real) if found.exists() else None)
+    monkeypatch.setenv("FAKE_CLAUDE_BROWSER", "1")
+    monkeypatch.setenv("ACF_CLAUDE_INSTALL", json.dumps([sys.executable, "-c", "import sys; sys.exit(3)"]))
+    assert signin.post("/api/signin/claude_code").json()["phase"] == "installing"
+    assert "could not be installed" in wait_signin(signin, "error", "done")["error"]
+    monkeypatch.setenv("ACF_CLAUDE_INSTALL", json.dumps([sys.executable, "-c", f"open({str(found)!r},'w').close()"]))
+    signin.post("/api/signin/claude_code")
+    assert wait_signin(signin, "error", "done")["phase"] == "done"
