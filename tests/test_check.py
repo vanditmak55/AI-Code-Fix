@@ -55,7 +55,7 @@ def test_a_normal_message_is_sent_as_written_and_an_empty_one_is_refused(client,
 def test_the_message_being_answered_is_not_sent_twice(client, project, env, monkeypatch):
     seen = {}
 
-    async def fake_engine(system, history, message, model, key, base):
+    async def fake_engine(system, history, message, model, key, base, effort):
         seen.update(history=history, message=message)
         yield {"type": "reply", "text": "ok"}
 

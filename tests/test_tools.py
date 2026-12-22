@@ -13,13 +13,13 @@ def pid_of(project):
     return project["id"]
 
 
-def test_exactly_nine_tools_and_none_can_apply_run_deploy_or_read_credentials(mcp_server):
+def test_the_exact_tools_and_none_can_apply_run_deploy_or_read_credentials(mcp_server):
     tools = mcp_list(mcp_server.url)
     names = sorted(t.name for t in tools)
-    assert names == ["get_preview", "get_project", "get_report", "get_test_results", "list_files", "list_fixes", "propose_fix", "read_file", "save_report", "search_code", "set_run_setup"]
+    assert names == ["ask_person", "close_issue", "explain_fix", "get_brief", "get_health", "get_playbook", "get_preview", "get_project", "get_report", "get_test_results", "list_files", "list_fixes", "propose_file", "propose_fix", "read_file", "run_checks", "save_brief", "save_report", "search_code", "see_page", "set_run_setup", "web_page", "web_search"]
     assert not any(w in n for n in names for w in ("apply", "approve", "deploy", "secret", "credential", "password", "key"))
     for t in tools:
-        assert "project_id" in t.inputSchema["required"]
+        assert "project_id" in t.inputSchema["required"] or t.name == "get_playbook"
 
 
 def test_get_project_and_list_files(client, project):
@@ -171,19 +171,19 @@ def test_over_mcp_good_calls_work_and_bad_calls_are_errors(mcp_server, client, p
     assert not err and "express" in text
     err, text = mcp_call(url, "search_code", {"project_id": pid, "query": "eval("})
     assert not err and "app.js" in text
-    err, text = mcp_call(url, "propose_fix", {"project_id": pid, **GOOD})
+    err, text = mcp_call(url, "propose_fix", {"project_id": pid, **{"title": "Sums come out right", "problem": "Totals are wrong.", "cause": "The numbers are subtracted.", "help": "Every total is right."}, **GOOD})
     assert not err and json.loads(text)["status"] == "pending"
     err, text = mcp_call(url, "list_fixes", {"project_id": pid})
     assert not err and len(json.loads(text)["fixes"]) == 1
     # bad fix: the text is not there
-    err, text = mcp_call(url, "propose_fix", {"project_id": pid, **GOOD, "old_text": "nothing like this"})
+    err, text = mcp_call(url, "propose_fix", {"project_id": pid, **{"title": "Sums come out right", "problem": "Totals are wrong.", "cause": "The numbers are subtracted.", "help": "Every total is right."}, **GOOD, "old_text": "nothing like this"})
     assert err and "not found" in text
     # path escape attempts
     for bad in ("../../etc/passwd", "..\\..\\Windows\\win.ini", "/etc/passwd", ".git/config", ".env"):
         err, text = mcp_call(url, "read_file", {"project_id": pid, "path": bad})
         assert err, bad
         assert "supersecret" not in text and "root:" not in text
-    err, text = mcp_call(url, "propose_fix", {"project_id": pid, **GOOD, "file": "../x.js"})
+    err, text = mcp_call(url, "propose_fix", {"project_id": pid, **{"title": "Sums come out right", "problem": "Totals are wrong.", "cause": "The numbers are subtracted.", "help": "Every total is right."}, **GOOD, "file": "../x.js"})
     assert err
     # a wrong project id
     err, text = mcp_call(url, "get_project", {"project_id": "nope"})

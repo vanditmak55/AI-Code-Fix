@@ -1,0 +1,240 @@
+# Security rules written for AI Code Fix (same licence as this repository). They run with Semgrep's open source engine.
+rules:
+  - id: js-sql-injection
+    languages: [javascript, typescript]
+    severity: ERROR
+    mode: taint
+    message: Text from the visitor becomes part of a database command, so a visitor can read or change other data.
+    metadata: {title: "Visitor input reaches a database query (SQL injection)", level: critical, fix: "Use placeholders (? or $1) and pass the values separately."}
+    pattern-sources: &jsreq
+      - patterns:
+          - pattern-either: [{pattern: $R.query}, {pattern: $R.body}, {pattern: $R.params}, {pattern: $R.cookies}, {pattern: $R.headers}]
+          - metavariable-regex: {metavariable: $R, regex: ^(req|request|ctx\.request|ctx)$}
+      - pattern: $R.nextUrl.searchParams.get(...)
+      - pattern: await $R.json()
+    pattern-sanitizers: &jsnum
+      - pattern: Number(...)
+      - pattern: parseInt(...)
+      - pattern: parseFloat(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either: [{pattern: "$D.query($Q, ...)"}, {pattern: "$D.execute($Q, ...)"}, {pattern: "$D.raw($Q, ...)"}, {pattern: "$D.$queryRawUnsafe($Q, ...)"}, {pattern: "$D.$executeRawUnsafe($Q, ...)"}]
+          - focus-metavariable: $Q
+          - pattern-not: "$D.query({...}, ...)"
+  - id: js-command-injection
+    languages: [javascript, typescript]
+    severity: ERROR
+    mode: taint
+    message: Text from the visitor becomes part of a command on the server, so a visitor can run programs there.
+    metadata: {title: "Visitor input reaches a system command", level: critical, fix: "Use execFile or spawn with a fixed program and the values as separate arguments, checked against a list."}
+    pattern-sources: *jsreq
+    pattern-sanitizers: *jsnum
+    pattern-sinks:
+      - patterns: [{pattern-either: [{pattern: "exec($C, ...)"}, {pattern: "execSync($C, ...)"}, {pattern: "$X.exec($C, ...)"}, {pattern: "$X.execSync($C, ...)"}]}, {metavariable-regex: {metavariable: $X, regex: (?i)^(cp|child_process|childProcess|require\(.child_process.\))$}}, {focus-metavariable: $C}]
+      - patterns: [{pattern-either: [{pattern: "exec($C, ...)"}, {pattern: "execSync($C, ...)"}]}, {focus-metavariable: $C}]
+  - id: js-code-injection
+    languages: [javascript, typescript]
+    severity: ERROR
+    mode: taint
+    message: Text from the visitor is run as code.
+    metadata: {title: "Visitor input is run as code", level: critical, fix: "Do not use eval or new Function. Read data with JSON.parse."}
+    pattern-sources: *jsreq
+    pattern-sinks: [{pattern: eval(...)}, {pattern: new Function(...)}, {pattern: "vm.runInNewContext(...)"}, {pattern: "vm.runInThisContext(...)"}]
+  - id: js-reflected-xss
+    languages: [javascript, typescript]
+    severity: ERROR
+    mode: taint
+    message: Text from the visitor is put into the page as it is, so a crafted link can run a script in someone else's browser.
+    metadata: {title: "Visitor input is shown on the page unescaped (XSS)", level: high, fix: "Escape it, or let the template engine do it."}
+    pattern-sources: *jsreq
+    pattern-sanitizers: [{pattern: Number(...)}, {pattern: parseInt(...)}, {pattern: escape(...)}, {pattern: escapeHtml(...)}, {pattern: "$X.escape(...)"}, {pattern: encodeURIComponent(...)}, {pattern: "DOMPurify.sanitize(...)"}, {pattern: "sanitizeHtml(...)"}, {patterns: [{pattern: "$F(...)"}, {metavariable-regex: {metavariable: $F, regex: "(?i).*(esc|saniti|encode|purify).*"}}]}, {patterns: [{pattern: "$X.$F(...)"}, {metavariable-regex: {metavariable: $F, regex: "(?i).*(esc|saniti|encode|purify).*"}}]}]
+    pattern-sinks:
+      - patterns: [{pattern-either: [{pattern: "$RES.send(<... \"=~/</\" + $V ...>)"}, {pattern: "$RES.send($V + \"...\")"}, {pattern: "$RES.send(`...${$V}...`)"}, {pattern: "$RES.write(`...${$V}...`)"}, {pattern: "$RES.end(`...${$V}...`)"}]}]
+  - id: js-path-traversal
+    languages: [javascript, typescript]
+    severity: ERROR
+    mode: taint
+    message: The visitor decides which file is opened, so other files on the server can be read.
+    metadata: {title: "Visitor input decides which file is opened", level: high, fix: "Use path.basename and check that the resolved path is inside the intended folder."}
+    pattern-sources: *jsreq
+    pattern-sanitizers: [{pattern: path.basename(...)}, {pattern: basename(...)}, {pattern: Number(...)}, {pattern: parseInt(...)}]
+    pattern-sinks:
+      - patterns: [{pattern-either: [{pattern: "fs.$M($P, ...)"}, {pattern: "$X.sendFile($P, ...)"}, {pattern: "$X.download($P, ...)"}, {pattern: "readFile($P, ...)"}, {pattern: "readFileSync($P, ...)"}]}, {focus-metavariable: $P}]
+  - id: js-open-redirect
+    languages: [javascript, typescript]
+    severity: WARNING
+    mode: taint
+    message: A link to this site can send visitors on to any other site, which helps phishing.
+    metadata: {title: "Redirect to an address the visitor gives", level: medium, fix: "Allow only paths on this site, or addresses from a fixed list."}
+    pattern-sources: *jsreq
+    pattern-sinks: [{patterns: [{pattern: "$RES.redirect(..., $U)"}, {focus-metavariable: $U}]}]
+  - id: js-server-request
+    languages: [javascript, typescript]
+    severity: WARNING
+    mode: taint
+    message: The visitor decides which address the server opens, so it can be used to reach internal systems (SSRF).
+    metadata: {title: "The server opens an address the visitor gives", level: high, fix: "Allow only addresses from a fixed list of hosts."}
+    pattern-sources: *jsreq
+    pattern-sinks: [{patterns: [{pattern-either: [{pattern: "fetch($U, ...)"}, {pattern: "axios.$M($U, ...)"}, {pattern: "axios($U, ...)"}, {pattern: "got($U, ...)"}]}, {focus-metavariable: $U}]}]
+  - id: js-nosql-injection
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: The whole request is used as a database filter, so a visitor can send operators such as $ne and match every record.
+    metadata: {title: "Request data is used directly as a database filter", level: high, fix: "Pick the fields you need and turn each one into text or a number first."}
+    patterns: [{pattern-either: [{pattern: "$M.find(req.body, ...)"}, {pattern: "$M.findOne(req.body, ...)"}, {pattern: "$M.find(req.query, ...)"}, {pattern: "$M.findOne(req.query, ...)"}, {pattern: "$M.deleteMany(req.body, ...)"}, {pattern: "$M.updateOne(req.body, ...)"}]}]
+  - id: js-inner-html
+    languages: [javascript, typescript]
+    severity: WARNING
+    mode: taint
+    message: Text from the address or from a message is put into the page as HTML, so it can carry a script.
+    metadata: {title: "Page address content is inserted as HTML", level: high, fix: "Use textContent, or clean it with DOMPurify."}
+    pattern-sources: [{pattern: location.search}, {pattern: location.hash}, {pattern: location.href}, {pattern: window.location.search}, {pattern: window.location.hash}, {pattern: document.referrer}, {pattern: "new URLSearchParams(...)"}, {pattern: window.name}]
+    pattern-sanitizers: [{patterns: [{pattern: "$F(...)"}, {metavariable-regex: {metavariable: $F, regex: "(?i).*(esc|saniti|encode|purify).*"}}]}, {patterns: [{pattern: "$X.$F(...)"}, {metavariable-regex: {metavariable: $F, regex: "(?i).*(esc|saniti|encode|purify).*"}}]}]
+    pattern-sinks: [{patterns: [{pattern-either: [{pattern: $E.innerHTML = $V}, {pattern: $E.outerHTML = $V}, {pattern: $E.innerHTML += $V}, {pattern: "document.write($V)"}, {pattern: "$E.insertAdjacentHTML($P, $V)"}, {pattern: "$(...).html($V)"}]}, {focus-metavariable: $V}]}]
+  - id: jwt-not-verified
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: The login token is accepted without a check that this server made it.
+    metadata: {title: "Login tokens are accepted unsigned", level: critical, fix: "Use jwt.verify with a fixed algorithm, never none."}
+    pattern-either: [{pattern: "jwt.verify($T, $S, {..., algorithms: [..., \"none\", ...], ...}, ...)"}, {pattern: "jwt.verify($T, null, ...)"}, {pattern: "jwt.verify($T, \"\", ...)"}]
+  - id: js-hardcoded-token-secret
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Whoever has the code can make valid logins.
+    metadata: {title: "The key that signs logins is written in the code", level: high, fix: "Read it from an environment value, and replace it."}
+    pattern-either: [{pattern: "jwt.sign($P, \"...\", ...)"}, {pattern: "jwt.verify($T, \"...\", ...)"}, {pattern: "session({..., secret: \"...\", ...})"}]
+  - id: tls-check-off
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Anyone on the way can read and change what is sent.
+    metadata: {title: "Certificate checks are switched off", level: high, fix: "Remove it, and install the right certificate."}
+    pattern-either: [{pattern: "{..., rejectUnauthorized: false, ...}"}, {pattern: process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0"}, {pattern: process.env.NODE_TLS_REJECT_UNAUTHORIZED = 0}]
+  - id: cors-any-with-login
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Any website can use this server in the name of a visitor who is logged in.
+    metadata: {title: "Every website may call this server with the visitor's login", level: high, fix: "List the origins that may."}
+    pattern-either: [{pattern: "cors({..., origin: true, ..., credentials: true, ...})"}, {pattern: "cors({..., credentials: true, ..., origin: true, ...})"}]
+  - id: weak-password-hash-js
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: MD5 and SHA-1 are too fast for passwords, so stolen ones are guessed quickly.
+    metadata: {title: "Passwords are stored with a weak method", level: high, fix: "Use bcrypt, scrypt or Argon2."}
+    patterns: [{pattern: "crypto.createHash($A).update($P)"}, {metavariable-regex: {metavariable: $A, regex: (?i).(md5|sha1).}}, {metavariable-regex: {metavariable: $P, regex: (?i).*passw.*}}]
+  - id: php-sql-injection
+    languages: [php]
+    severity: ERROR
+    mode: taint
+    message: Text from the visitor becomes part of a database command, so a visitor can read or change other data.
+    metadata: {title: "Visitor input reaches a database query (SQL injection)", level: critical, fix: "Use prepared statements with bound values."}
+    pattern-sources: &phpreq [{pattern: "$_GET"}, {pattern: "$_POST"}, {pattern: "$_REQUEST"}, {pattern: "$_COOKIE"}]
+    pattern-sanitizers: [{pattern: intval(...)}, {pattern: floatval(...)}, {pattern: (int) $X}, {pattern: (float) $X}, {pattern: mysqli_real_escape_string(...)}, {pattern: "$D->real_escape_string(...)"}, {pattern: "$D->quote(...)"}, {pattern: is_numeric(...)}, {pattern: count(...)}, {pattern: password_hash(...)}, {pattern: md5(...)}]
+    pattern-sinks:
+      - patterns: [{pattern-either: [{pattern: "mysqli_query($C, $Q, ...)"}, {pattern: "$D->query($Q, ...)"}, {pattern: "$D->exec($Q)"}, {pattern: "mysqli_multi_query($C, $Q)"}, {pattern: "pg_query($C, $Q)"}, {pattern: "$D->prepare($Q)"}, {pattern: "mysqli_prepare($C, $Q)"}, {pattern: "DB::raw($Q)"}, {pattern: "DB::select($Q)"}, {pattern: "$D->whereRaw($Q)"}]}, {focus-metavariable: $Q}]
+  - id: php-xss
+    languages: [php]
+    severity: ERROR
+    mode: taint
+    message: Text from the visitor is put into the page as it is, so a crafted link can run a script in someone else's browser.
+    metadata: {title: "Visitor input is shown on the page unescaped (XSS)", level: high, fix: "Wrap it in htmlspecialchars($value, ENT_QUOTES)."}
+    pattern-sources: *phpreq
+    pattern-sanitizers: [{pattern: htmlspecialchars(...)}, {pattern: htmlentities(...)}, {pattern: strip_tags(...)}, {pattern: intval(...)}, {pattern: (int) $X}, {pattern: json_encode(...)}, {pattern: urlencode(...)}, {pattern: rawurlencode(...)}, {pattern: count(...)}, {pattern: number_format(...)}, {pattern: isset(...)}, {pattern: empty(...)}, {pattern: md5(...)}, {pattern: e(...)}, {pattern: date(...)}]
+    pattern-sinks: [{pattern: echo ...;}, {pattern: print(...)}, {pattern: printf(...)}]
+  - id: php-command-injection
+    languages: [php]
+    severity: ERROR
+    mode: taint
+    message: Text from the visitor becomes part of a command on the server, or is run as code.
+    metadata: {title: "Visitor input reaches a system command", level: critical, fix: "Avoid the command, or pass values through escapeshellarg after checking them against a list."}
+    pattern-sources: *phpreq
+    pattern-sanitizers: [{pattern: escapeshellarg(...)}, {pattern: intval(...)}, {pattern: (int) $X}]
+    pattern-sinks: [{pattern: exec(...)}, {pattern: shell_exec(...)}, {pattern: system(...)}, {pattern: passthru(...)}, {pattern: popen(...)}, {pattern: proc_open(...)}, {pattern: eval(...)}, {pattern: assert(...)}]
+  - id: php-file-include
+    languages: [php]
+    severity: ERROR
+    mode: taint
+    message: The visitor decides which file is opened or run.
+    metadata: {title: "Visitor input decides which file is opened", level: critical, fix: "Choose from a fixed list of files."}
+    pattern-sources: *phpreq
+    pattern-sanitizers: [{pattern: basename(...)}, {pattern: intval(...)}, {pattern: (int) $X}]
+    pattern-sinks: [{pattern: include(...)}, {pattern: include_once(...)}, {pattern: require(...)}, {pattern: require_once(...)}, {pattern: file_get_contents(...)}, {pattern: readfile(...)}, {pattern: fopen(...)}, {pattern: unlink(...)}]
+  - id: php-unserialize
+    languages: [php]
+    severity: ERROR
+    mode: taint
+    message: Reading objects from visitor data can run code on the server.
+    metadata: {title: "Visitor data is read with unserialize", level: critical, fix: "Use json_decode."}
+    pattern-sources: *phpreq
+    pattern-sinks: [{pattern: "unserialize($X)"}]
+  - id: php-upload-name
+    languages: [php]
+    severity: WARNING
+    message: The file is saved under the name the visitor gave, so a script can be uploaded and run.
+    metadata: {title: "Uploads keep the visitor's file name", level: high, fix: "Check the real type, make a new name with an allowed ending, and store uploads where scripts are not run."}
+    patterns: [{pattern: "move_uploaded_file($A, <... $_FILES[$F]['name'] ...>)"}]
+  - id: php-weak-password
+    languages: [php]
+    severity: WARNING
+    message: MD5 and SHA-1 are too fast for passwords, so stolen ones are guessed quickly.
+    metadata: {title: "Passwords are stored with a weak method", level: high, fix: "Use password_hash and password_verify."}
+    patterns: [{pattern-either: [{pattern: md5($P)}, {pattern: sha1($P)}]}, {metavariable-regex: {metavariable: $P, regex: (?i).*(passw|pwd).*}}]
+  - id: php-errors-shown
+    languages: [php]
+    severity: WARNING
+    message: Error messages show visitors file names and database details.
+    metadata: {title: "Errors are shown to visitors", level: low, fix: "Switch display_errors off on the live site and write errors to a log."}
+    pattern-either: [{pattern: "ini_set('display_errors', 1)"}, {pattern: "ini_set('display_errors', '1')"}, {pattern: "ini_set('display_errors', 'On')"}, {pattern: "ini_set('display_errors', true)"}]
+  - id: py-sql-injection
+    languages: [python]
+    severity: ERROR
+    message: The database command is put together from text, so a value in it can change the command.
+    metadata: {title: "A database query is built from text (SQL injection)", level: high, fix: "Use placeholders and pass the values as the second argument."}
+    patterns:
+      - pattern-either: [{pattern: "$C.execute(f\"...{$V}...\", ...)"}, {pattern: "$C.execute(\"...\" % $V, ...)"}, {pattern: "$C.execute(\"...\" + $V, ...)"}, {pattern: "$C.execute(\"...\".format(...), ...)"}, {pattern: "$M.objects.raw(f\"...{$V}...\")"}]
+  - id: py-command-injection
+    languages: [python]
+    severity: ERROR
+    message: The command goes through a shell and is put together from text, so a value in it can start other programs.
+    metadata: {title: "A system command is built from text", level: high, fix: "Pass a list of arguments and leave shell=True out."}
+    pattern-either: [{pattern: "subprocess.$F(f\"...{$V}...\", ..., shell=True, ...)"}, {pattern: "subprocess.$F($A + $B, ..., shell=True, ...)"}, {pattern: "os.system(f\"...{$V}...\")"}, {pattern: "os.system($A + $B)"}, {pattern: "os.popen(f\"...{$V}...\")"}]
+  - id: py-request-as-code
+    languages: [python]
+    severity: ERROR
+    mode: taint
+    message: Text from the visitor is run as code or read as a template.
+    metadata: {title: "Visitor input is run as code", level: critical, fix: "Use json.loads for data and pass values into a fixed template."}
+    pattern-sources: &pyreq [{pattern: request.args}, {pattern: request.form}, {pattern: request.values}, {pattern: request.json}, {pattern: request.GET}, {pattern: request.POST}, {pattern: request.get_json(...)}]
+    pattern-sinks: [{pattern: eval(...)}, {pattern: exec(...)}, {pattern: pickle.loads(...)}, {pattern: "render_template_string($X, ...)"}, {pattern: "jinja2.Template($X)"}]
+  - id: py-path-traversal
+    languages: [python]
+    severity: ERROR
+    mode: taint
+    message: The visitor decides which file is opened, so other files on the server can be read.
+    metadata: {title: "Visitor input decides which file is opened", level: high, fix: "Use send_from_directory or secure_filename."}
+    pattern-sources: *pyreq
+    pattern-sanitizers: [{pattern: secure_filename(...)}, {pattern: int(...)}, {pattern: os.path.basename(...)}]
+    pattern-sinks: [{pattern: open(...)}, {pattern: send_file(...)}, {pattern: FileResponse(...)}]
+  - id: py-unsafe-yaml
+    languages: [python]
+    severity: WARNING
+    message: Reading YAML this way can run code hidden in the file.
+    metadata: {title: "YAML is read unsafely", level: medium, fix: "Use yaml.safe_load."}
+    patterns: [{pattern: "yaml.load(...)"}, {pattern-not: "yaml.load(..., Loader=yaml.SafeLoader, ...)"}, {pattern-not: "yaml.load(..., Loader=SafeLoader, ...)"}, {pattern-not: "yaml.load(..., yaml.SafeLoader)"}]
+  - id: py-debug-on
+    languages: [python]
+    severity: WARNING
+    message: The debug page lets visitors run code on the server.
+    metadata: {title: "Debug mode is switched on in the code", level: high, fix: "Read it from an environment value that is off on the live site."}
+    pattern-either: [{pattern: "$A.run(..., debug=True, ...)"}, {pattern: "DEBUG = True"}]
+  - id: py-tls-check-off
+    languages: [python]
+    severity: WARNING
+    message: Anyone on the way can read and change what is sent.
+    metadata: {title: "Certificate checks are switched off", level: high, fix: "Remove verify=False."}
+    pattern: "requests.$M(..., verify=False, ...)"
+  - id: html-blank-insecure-form
+    languages: [html]
+    severity: WARNING
+    message: What visitors type is sent unencrypted.
+    metadata: {title: "A form is sent without HTTPS", level: high, fix: "Use an https address."}
+    pattern-regex: <form[^>]+action\s*=\s*["']http://(?!localhost|127\.)

@@ -27,6 +27,19 @@ if kind == "codex" and argv[:1] == ["login"]:
     flag.write_text("yes")
     sys.exit(0)
 
+if kind == "codex" and argv == ["app-server"]:
+    for line in sys.stdin:
+        if json.loads(line).get("id") == 1:
+            if '"account/rateLimits/read"' in line:
+                out({"id": 1, "result": {"rateLimits": {"planType": "go", "primary": {"usedPercent": 12, "windowDurationMins": 43200, "resetsAt": 1800516868}, "secondary": None, "credits": {"hasCredits": False}}}})
+                continue
+            lv = [{"reasoningEffort": e} for e in ("low", "high", "ultra")]
+            out({"id": 1, "result": {"data": [{"model": "gpt-a", "displayName": "GPT-A", "description": "Main", "hidden": False, "supportedReasoningEfforts": lv, "defaultReasoningEffort": "low"},
+                                              {"model": "gpt-x", "displayName": "X", "description": "", "hidden": True, "supportedReasoningEfforts": lv}]}})
+if kind == "codex" and argv[:2] == ["debug", "models"]:
+    out({"models": [{"slug": "gpt-b", "display_name": "GPT-B", "visibility": "list", "supported_reasoning_levels": [{"effort": "medium"}]}]})
+    sys.exit(0)
+
 stdin = sys.stdin.read()
 rec = {"argv": argv, "stdin": stdin, "cwd": os.getcwd(), "env_keys": [k for k in ("OPENAI_API_KEY", "CODEX_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY") if k in os.environ]}
 gs = Path(os.getcwd()) / ".gemini" / "settings.json"
@@ -34,6 +47,10 @@ rec["gemini_settings"] = json.loads(gs.read_text()) if gs.exists() else None
 with log.open("a") as f:
     f.write(json.dumps(rec) + "\n")
 
+if "It will replace the conversation" in stdin:
+    out({"type": "item.completed", "item": {"id": "m", "type": "agent_message", "text": "- add() was wrong\n- fix 1 is proposed"}})
+    out({"type": "turn.completed", "usage": {"input_tokens": 700, "output_tokens": 20}})
+    sys.exit(0)
 if mode == "auth":
     if kind == "codex":
         out({"type": "thread.started", "thread_id": "t1"})
@@ -87,7 +104,7 @@ async def main():
                 return None
             await call(s, 1, "list_fixes", {"project_id": pid})
             await call(s, 2, "read_file", {"project_id": pid, "path": "app.js"})
-            t = await call(s, 3, "propose_fix", {"project_id": pid, "file": "app.js", "old_text": "  return a - b;\n", "new_text": "  return a + b;\n", "explanation": "add() subtracts."})
+            t = await call(s, 3, "propose_fix", {"project_id": pid, "file": "app.js", "old_text": "  return a - b;\n", "new_text": "  return a + b;\n", "title": "Sums come out right", "problem": "Adding two numbers gives a wrong result.", "cause": "The numbers are subtracted.", "help": "Every total is right again.", "explanation": "add() subtracts."})
             fid = json.loads(t)["id"]
             await call(s, 4, "save_report", {"project_id": pid, "summary": "One real bug and two smaller problems.", "scores": {"security": 7, "seo": 5, "crawlers": 8, "speed": 6, "accessibility": 4, "bugs": 3},
                        "issues": [{"area": "bugs", "severity": "high", "title": "add() subtracts", "problem": "add(a, b) returns a - b, so every sum is wrong.", "suggestion": "Return a + b.", "file": "app.js", "line": 2, "fix_id": fid},

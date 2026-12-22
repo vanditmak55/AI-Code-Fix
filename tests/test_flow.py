@@ -115,7 +115,7 @@ def test_every_ai_is_told_the_flow_and_the_full_check_asks_for_suggestions(clien
     sp = server.system_prompt(pid, with_state=True)
     for word in ("CHECK", "SUGGEST", "APPROVE", "TEST", "DEPLOY", "save_report", "get_test_results"):
         assert word in sp, word
-    for word in ("save_report", "suggestion", "needs_owner", "Approve or reject the fixes on the right, then press Run tests, then Deploy", "at most 15"):
+    for word in ("save_report", "suggestion", "needs_owner", "then press Check my changes, then Deploy", "at most 15"):
         assert word in server.FULL_CHECK, word
 
     from mcp import ClientSession
@@ -135,7 +135,7 @@ def test_every_ai_is_told_the_flow_and_the_full_check_asks_for_suggestions(clien
 
 
 def test_the_codex_and_gemini_settings_allow_every_tool_including_the_new_ones():
-    assert set(server.TOOL_NAMES) == {"get_project", "list_files", "read_file", "search_code", "propose_fix", "list_fixes", "save_report", "get_report", "get_test_results", "get_preview", "set_run_setup"}
+    assert set(server.TOOL_NAMES) == {"get_project", "list_files", "read_file", "search_code", "propose_fix", "list_fixes", "save_report", "get_report", "get_test_results", "get_preview", "set_run_setup", "propose_file", "get_brief", "save_brief", "get_playbook", "get_health", "run_checks", "see_page", "ask_person", "close_issue", "explain_fix", "web_search", "web_page"}
     assert server.toml_list(server.TOOL_NAMES).count("'") == 2 * len(server.TOOL_NAMES)
 
 
@@ -197,7 +197,7 @@ def test_the_site_run_only_blames_the_fixes_for_pages_they_broke(php_project, cl
 def test_project_tests_are_skipped_with_a_reason_when_they_cannot_run(client, project):
     t = run_test(client, project["id"], True)
     assert t["tests"] is not None and t["site"].get("skipped"), "this is not a PHP site"
-    assert t["ok"] is True and "Site run skipped" in t["summary"]
+    assert t["ok"] is True and "Pages not opened" in t["summary"]
 
 
 def test_secrets_are_not_in_the_environment_of_programs_started_on_project_files(monkeypatch, tmp_path):

@@ -14,6 +14,8 @@ import json
 import os
 import re
 import shutil
+import socket
+import socketserver
 import subprocess
 import sys
 import tarfile
@@ -131,6 +133,111 @@ def boot_docker() -> None:
 
 
 # ---------------------------------------------------------------- the one running preview
+def show_in_frame(head: bytes) -> bytes:
+    """The head of an answer without the rules that forbid showing the page inside another one. A good site has them, and they stay in the project."""
+    lines = head.split(b"\r\n")
+    out = [lines[0]]
+    for line in lines[1:]:
+        name, _, value = line.partition(b":")
+        name = name.strip().lower()
+        if name == b"x-frame-options" or name == b"connection" or name == b"keep-alive":
+            continue
+        if name in (b"content-security-policy", b"content-security-policy-report-only"):
+            value = b";".join(d for d in value.split(b";") if d.strip().split(b" ")[0].lower() not in (b"frame-ancestors", b"upgrade-insecure-requests"))
+            if not value.strip():
+                continue
+            line = name + b":" + value
+        out.append(line)
+    return b"\r\n".join(out)
+
+
+class Relay:
+    """Between the page's frame and the project. Passes everything on as it is, live connections too, except for `show_in_frame`."""
+
+    def __init__(self, target: int):
+        relay = self
+
+        class One(socketserver.BaseRequestHandler):
+            def handle(self) -> None:
+                with contextlib.suppress(OSError):
+                    relay._pass(self.request)
+
+        class Srv(socketserver.ThreadingTCPServer):
+            daemon_threads, block_on_close, request_queue_size = True, False, 64
+
+        self.target = target
+        self.srv = Srv(("127.0.0.1", 0), One)
+        self.port = self.srv.server_address[1]
+        threading.Thread(target=self.srv.serve_forever, kwargs={"poll_interval": 0.5}, daemon=True).start()
+
+    def close(self) -> None:
+        def go() -> None:
+            self.srv.shutdown()
+            self.srv.server_close()
+
+        threading.Thread(target=go, daemon=True).start()
+
+    @staticmethod
+    def _head(s: socket.socket) -> tuple[bytes, bytes]:
+        buf = b""
+        while b"\r\n\r\n" not in buf:
+            part = s.recv(65536)
+            if not part or len(buf) > 262_144:
+                raise OSError("no head")
+            buf += part
+        head, _, rest = buf.partition(b"\r\n\r\n")
+        return head, rest
+
+    @staticmethod
+    def _pipe(a: socket.socket, b: socket.socket) -> None:
+        with contextlib.suppress(OSError):
+            while part := a.recv(65536):
+                b.sendall(part)
+        with contextlib.suppress(OSError):
+            b.shutdown(socket.SHUT_WR)
+
+    def _pass(self, client: socket.socket) -> None:
+        client.settimeout(600)
+        head, rest = self._head(client)
+        upgrade = re.search(rb"(?im)^upgrade:", head)
+        if not upgrade:  # one request per connection, so that no answer has to be counted
+            head = b"\r\n".join(x for x in head.split(b"\r\n") if not re.match(rb"(?i)(connection|keep-alive):", x)) + b"\r\nConnection: close"
+        with socket.create_connection(("127.0.0.1", self.target), timeout=10) as up:
+            up.settimeout(600)
+            up.sendall(head + b"\r\n\r\n" + rest)
+            threading.Thread(target=self._pipe, args=(client, up), daemon=True).start()
+            while True:
+                head, rest = self._head(up)
+                code = head.split(b" ", 2)[1][:3] if head.count(b" ") else b""
+                if code != b"100" and code != b"103":
+                    break
+                client.sendall(head + b"\r\n\r\n")
+                if rest:  # the real answer came along
+                    more = rest
+                    while b"\r\n\r\n" not in more:
+                        part = up.recv(65536)
+                        if not part:
+                            return
+                        more += part
+                    head, _, rest = more.partition(b"\r\n\r\n")
+                    break
+            client.sendall((head if head.split(b" ", 2)[1][:3] == b"101" else show_in_frame(head) + b"\r\nConnection: close") + b"\r\n\r\n" + rest)
+            self._pipe(up, client)
+
+
+# What runs in the container: wait for the files, then keep the project's program going, and start it again when asked. When the program
+# ends by itself, the container ends too. The container itself is never started again, because that would undo its closed network.
+WAIT = """until [ -f /tmp/.go ]; do sleep 0.2; done; cd "$1" || exit 1
+while :; do
+  rm -f /tmp/.again
+  if command -v setsid >/dev/null; then setsid sh -c "$2" & else sh -c "$2" & fi
+  p=$!
+  while kill -0 $p 2>/dev/null && [ ! -f /tmp/.again ]; do sleep 0.4; done
+  if [ ! -f /tmp/.again ]; then wait $p; exit $?; fi
+  kill -s TERM -- -$p 2>/dev/null || kill $p; sleep 0.6; kill -s KILL -- -$p 2>/dev/null; wait $p 2>/dev/null
+done"""
+
+
 class Previews:
     def __init__(self, instance: str, secret_file: re.Pattern, clean: Callable[[str, int], str]):
         self.instance = hashlib.sha256(instance.encode()).hexdigest()[:12]  # so two copies of the app never touch each other's containers
@@ -139,10 +246,11 @@ class Previews:
         self.gen = 0
         self.s: dict[str, Any] = self._blank(None)
         self.hide: list[str] = []
+        self.relay: Relay | None = None
 
     @staticmethod
     def _blank(pid: str | None, phase: str = "idle") -> dict[str, Any]:
-        return {"pid": pid, "phase": phase, "step": "", "error": None, "name": None, "host_port": None, "rev": 0, "hot": False, "copied": False, "pending": [], "plan": None, "seen": 0.0, "last_logs": "", "guessed": False, "status": None}
+        return {"pid": pid, "phase": phase, "step": "", "error": None, "name": None, "host_port": None, "rev": 0, "hot": False, "copied": False, "pending": [], "plan": None, "seen": 0.0, "last_logs": "", "guessed": False, "status": None, "again": 0.0, "frame": None}
 
     def _name(self, pid: str) -> str:
         return f"acf-preview-{self.instance}-{re.sub(r'[^a-zA-Z0-9]', '', pid)[:16]}"
@@ -165,6 +273,7 @@ class Previews:
         env = parse_env(env_text)
         with self.lock:
             self.gen += 1
+            self._close_relay()
             gen, old = self.gen, self.s["name"]
             self.s = {**self._blank(pid, "starting"), "step": "Starting Docker" if boot else "Getting ready", "plan": plan, "hot": bool(plan.get("hot")), "guessed": _guessed}
             self.hide = [v for v in env.values() if len(v) >= 6]
@@ -176,11 +285,17 @@ class Previews:
     def stop(self, phase: str = "stopped") -> None:
         with self.lock:
             self.gen += 1
+            self._close_relay()
             name, pid = self.s["name"], self.s["pid"]
             self.s = self._blank(pid, phase if pid else "idle")
         if name:
             with contextlib.suppress(PreviewError):
                 self._remove(name)
+
+    def _close_relay(self) -> None:
+        if self.relay:
+            self.relay.close()
+            self.relay = None
 
     @staticmethod
     def _remove(name: str) -> None:
@@ -228,7 +343,7 @@ class Previews:
             if not self._set(gen, step="Copying the project", name=name):
                 return
             # The container waits for /tmp/.go: first its way to this computer is closed and the files are copied in.
-            wait = 'until [ -f /tmp/.go ]; do sleep 0.2; done; cd "$1" || exit 1; exec sh -c "$2"'
+            wait = WAIT
             with tempfile.TemporaryDirectory(prefix="acf-env-") as tmp:
                 envf = Path(tmp) / "env"
                 envf.touch(mode=0o600)
@@ -262,7 +377,10 @@ class Previews:
             docker("exec", name, "touch", "/tmp/.go")
             out = docker("port", name, f"{port}/tcp").strip().splitlines()[0]
             host_port = int(out.rsplit(":", 1)[1])
-            if not self._set(gen, step="Installing packages and starting" if plan["kind"] != "static" else "Starting", host_port=host_port):
+            with self.lock:
+                if self.gen == gen:
+                    self.relay = Relay(host_port)
+            if not self._set(gen, step="Installing packages and starting" if plan["kind"] != "static" else "Starting", host_port=host_port, frame=self.relay.port if self.relay else None):
                 raise PreviewError("stopped")
             self._wait_ready(gen, name, host_port, port, pid, root, plan, env_text)
         except Exception as e:
@@ -417,6 +535,53 @@ class Previews:
             f.seek(0)
             docker("cp", "-", f"{name}:/", stdin=f)
 
+    @staticmethod
+    def _loads_once(plan: dict, rel: str) -> bool:
+        """Does the project have to start again to notice this file? Not when it watches its files itself, and not for pages, styles and pictures."""
+        if plan.get("hot") or plan.get("kind") in ("php", "static") or re.search(r"\b(watch|nodemon|rails)\b|\bdev\b(?<!=dev)|\bvite\b(?! (build|preview))|--(reload|watch|debug)\b", str(plan.get("command"))):
+            return False
+        return bool(re.search(r"\.(m?js|cjs|jsx?|tsx?|py|rb|go|java|kt|rs|cs|json|ya?ml|toml)$", rel)) and not re.search(r"(^|/)(public|static|assets|www)/", rel)
+
+    def _again(self, gen: int, name: str) -> None:
+        """Start the project's own program again inside its container. Several changes in a row are taken together."""
+        with self.lock:
+            running, self.s["again"] = self.s["again"], time.time() + 1.2
+        if running:
+            return
+
+        def go() -> None:
+            try:
+                while self.gen == gen:
+                    while time.time() < (at := self.s["again"]):
+                        time.sleep(0.1)
+                    docker("exec", name, "touch", "/tmp/.again", check=False)
+                    end = time.time() + 120
+                    while self.gen == gen and time.time() < end and docker("exec", name, "sh", "-c", "[ -f /tmp/.again ] && echo yes", check=False).strip() == "yes":
+                        time.sleep(0.3)
+                    while self.gen == gen and time.time() < end and self._alive(name):
+                        with contextlib.suppress(httpx.HTTPError):
+                            self._set(gen, status=httpx.get(f"http://127.0.0.1:{self.s['host_port']}/", timeout=30, trust_env=False).status_code)
+                            break
+                        time.sleep(0.4)
+                    with self.lock:
+                        if self.gen != gen or self.s["again"] == at:
+                            return
+            except PreviewError:
+                pass
+            finally:
+                with self.lock:
+                    if self.gen == gen:
+                        self.s.update(again=0.0, rev=self.s["rev"] + 1, seen=0.0)
+
+        threading.Thread(target=go, daemon=True).start()
+
+    def settled(self, pid: str, seconds: float = 90) -> bool:
+        """Wait until the last changes are really what the preview shows."""
+        end = time.time() + seconds
+        while self.s["pid"] == pid and (self.s["phase"] == "starting" or self.s["again"]) and time.time() < end:
+            time.sleep(0.2)
+        return self.state(pid)["phase"] == "running"
+
     def sync(self, pid: str, root: Path, rel: str, env_text: str = "") -> None:
         """A fix was applied or undone: put that file in the running project too."""
         with self.lock:
@@ -434,8 +599,11 @@ class Previews:
         with contextlib.suppress(PreviewError):
             self._copy_one(name, root, rel)
         with self.lock:
+            gen = self.gen
             if self.s["name"] == name:
                 self.s["rev"] += 1
+        if self.s["name"] == name and s["phase"] == "running" and self._loads_once(plan, rel):
+            self._again(gen, name)
 
     # ---- looking at it
     def _logs(self, name: str | None) -> str:
@@ -471,7 +639,7 @@ class Previews:
                 gone = {"phase": "error", "error": "The project stopped running.", "last_logs": self._logs(s["name"])}
                 s.update(gone)
                 self._set(gen, **gone)
-        return {"phase": s["phase"], "step": s["step"], "error": s["error"], "rev": s["rev"], "hot": s["hot"], "status": s["status"], "url": f"http://127.0.0.1:{s['host_port']}" if s["phase"] == "running" else None, "run": gen if s["pid"] == pid else 0}
+        return {"phase": s["phase"], "step": s["step"], "error": s["error"], "rev": s["rev"], "hot": s["hot"], "status": s["status"], "url": f"http://127.0.0.1:{s['frame'] or s['host_port']}" if s["phase"] == "running" else None, "run": gen if s["pid"] == pid else 0}
 
     def look(self, pid: str, path: str) -> dict:
         """What the AI may see: is it running, what does the log say, and what does one page answer."""

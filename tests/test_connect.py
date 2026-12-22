@@ -77,7 +77,7 @@ def test_report_only_really_blocks_fixes_and_only_during_that_run(client, projec
     monkeypatch.setattr(server, "chat_events", engine)
     client.post("/api/ai", {"api_key": "test-key"})
     _, ev = client.stream(f"/api/projects/{pid}/chat", {"preset": "full_check", "options": {"fixes": False}})
-    assert [e["type"] for e in ev] == ["start", "reply", "done"] and ev[0]["text"] == "Full check; report only." and seen
+    assert [e["type"] for e in ev if e["type"] != "step"] == ["start", "scan", "reply", "issues", "done"] and ev[0]["text"] == "Full check; report only." and seen
     assert json.loads(propose())["status"] == "pending"
 
 

@@ -5,6 +5,7 @@ import sys
 import threading
 import time
 
+import os
 import pytest
 
 import detect
@@ -213,3 +214,95 @@ def test_the_ai_can_set_it_up_only_when_the_person_asked(client, project, dock):
     side = next(x["argv"] for x in c if x["argv"][0] == "create")
     assert any(a.startswith("container:acf-preview-") for a in side) and "-p" not in side, "the database is only on the project's own network"
     assert "MODE=demo" in next(x for x in c if x["argv"][:2] == ["run", "-d"])["env"]
+
+
+# ---------------------------------------------------------------- server code that is only read when the program starts
+@pytest.mark.parametrize("command,kind,file,again", [
+    ("npm ci --omit=dev && node server.js", "node", "server.js", True), ("npm run dev", "node", "server.js", False), ("npx vite preview", "node", "src/a.ts", True), ("npx nodemon a.js", "node", "a.js", False), ("node --watch a.js", "node", "a.js", False),
+    ("python app.py", "python", "app/views.py", True), ("uvicorn a:app --reload", "python", "a.py", False), ("node server.js", "node", "public/site.js", False), ("node server.js", "node", "views/a.ejs", False), ("php -S 0.0.0.0:3000", "php", "a.json", False)])
+def test_which_changes_need_the_program_to_start_again(command, kind, file, again):
+    assert preview.Previews._loads_once({"kind": kind, "command": command, "hot": False}, file) is again
+
+
+@pytest.mark.skipif(os.name == "nt", reason="runs a shell script")
+def test_the_program_starts_again_when_asked_and_ends_the_container_when_it_ends(tmp_path):
+    import subprocess
+
+    (tmp_path / "app").mkdir()
+    script = preview.WAIT.replace("/tmp/", f"{tmp_path}/")
+    p = subprocess.Popen(["sh", "-c", script, "sh", str(tmp_path / "app"), "echo up >> ../log; [ -f stop ] && exit 7; sleep 60 & wait"], stderr=subprocess.DEVNULL)
+
+    def ups(n):
+        for _ in range(60):
+            if (tmp_path / "log").exists() and (tmp_path / "log").read_text().count("up") == n:
+                return True
+            time.sleep(0.1)
+
+    try:
+        time.sleep(0.4)
+        assert not (tmp_path / "log").exists(), "it waits until the files are there"
+        (tmp_path / ".go").touch()
+        assert ups(1)
+        (tmp_path / ".again").touch()
+        assert ups(2) and p.poll() is None
+        (tmp_path / "app/stop").touch()
+        (tmp_path / ".again").touch()
+        assert p.wait(10) == 7
+    finally:
+        if p.poll() is None:
+            p.kill()
+
+
+# ---------------------------------------------------------------- a protected site can still be shown in the page's own frame
+def test_the_relay_only_lifts_the_rule_against_frames():
+    import socket
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    import httpx
+
+    class Site(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def do_GET(self):
+            if self.headers.get("upgrade"):
+                self.send_response(101)
+                self.send_header("Upgrade", "websocket")
+                self.send_header("Connection", "Upgrade")
+                self.end_headers()
+                self.wfile.write(b"live:" + self.rfile.read(4))
+                self.close_connection = True
+                return
+            n = int(self.headers.get("content-length") or 0)
+            body = (self.path + "|" + self.headers["host"] + "|").encode() + self.rfile.read(n) + b"x" * 300_000
+            self.send_response(200)
+            for k, v in (("X-Frame-Options", "DENY"), ("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'"), ("Set-Cookie", "a=1"), ("Set-Cookie", "b=2"), ("X-Content-Type-Options", "nosniff"), ("Content-Length", str(len(body)))):
+                self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(body)
+
+        do_POST = do_GET
+
+        def log_message(self, *a):
+            pass
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), Site)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    r = preview.Relay(srv.server_port)
+    try:
+        with httpx.Client(base_url=f"http://127.0.0.1:{r.port}", trust_env=False) as c:
+            for _ in range(3):
+                a = c.post("/p?q=1", content=b"hello" * 50_000)
+                assert a.status_code == 200 and a.text.startswith(f"/p?q=1|127.0.0.1:{r.port}|hello") and len(a.content) > 550_000
+            assert "x-frame-options" not in a.headers and a.headers["content-security-policy"].strip() == "default-src 'self'" and a.headers["x-content-type-options"] == "nosniff" and a.headers.get_list("set-cookie") == ["a=1", "b=2"]
+        with socket.create_connection(("127.0.0.1", r.port), timeout=5) as s:
+            s.sendall(b"GET /ws HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n")
+            time.sleep(0.2)
+            s.sendall(b"ping")
+            got = b""
+            while part := s.recv(4096):
+                got += part
+            assert b" 101 " in got and b"Connection: Upgrade" in got and got.endswith(b"live:ping")
+    finally:
+        r.close()
+        srv.shutdown()

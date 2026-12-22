@@ -1,0 +1,13 @@
+# Search engines and AI answers
+Start from `get_health` (areas seo, crawlers, speed) and its `search` part, if the person connected Search Console, Bing, Analytics or a backlink list.
+
+1. Can it be found? Pages must answer 200, not carry noindex by mistake, be linked with normal links, be listed in the sitemap, and have their text in the HTML that the server sends. Text that only appears through JavaScript is invisible to most AI crawlers.
+2. Is each page about one thing people look for? Give every public page its own title (the subject first, the name of the site last), a description that says what the visitor gets, one h1, a canonical link and a preview card. Generate them from the page's data where pages come from a database.
+3. With search data, work where it pays: pages in position 4 to 15 with many showings (improve the text and title for exactly those searches), pages shown often but rarely clicked (title and description), and pages that lost clicks. Two pages that compete for one search: merge or separate them.
+   Sitemap entries, canonical links, preview pictures and the Sitemap line in robots.txt need the full address, such as https://www.example.com/page; a path alone does not count. Take it from the live address or the project's settings, or let the server build it from its own setting. If it is not known, ask for it with `ask_person`; never guess it and never use the preview's address. A robots.txt also needs `User-agent: *` before its rules.
+4. Structured data: only types that fit and only facts that are visible on the page. Never invent ratings, reviews, prices, addresses or authors.
+5. AI answers use the same basics as search: clear statements, real facts, questions answered in the first sentence under a heading that asks them. There is no secret file. Let search and assistant bots in; whether bots that collect training data may come in is the owner's decision.
+6. Speed: the largest picture first (right size, modern format, no lazy loading for it, width and height set), then scripts that block, then fonts, then caching.
+7. Backlinks: look for links to pages that no longer exist, and propose a redirect. Suggest pages worth linking to. Never suggest buying or exchanging links.
+8. Look up what is decided outside the project: what the first results for the wanted search answer that this page does not, what Google asks for now for this kind of page, and which questions people ask. `web_page` reads a page that ranks above this one. Learn from it, never copy its words.
+Never promise a position. Results take days to weeks to be read again, and rankings weeks to months.

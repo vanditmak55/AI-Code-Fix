@@ -88,7 +88,7 @@ def test_a_chat_runs_the_tools_and_proposes_a_fix(client, project, cli, mcp_serv
         assert "mcp_servers.repo.default_tools_approval_mode=approve" in a
     else:
         s = run["gemini_settings"]
-        assert s["tools"]["core"] == ["no_built_in_tool_is_allowed"], "every built-in tool is switched off"
+        assert s["tools"]["core"] == ["google_web_search"], "every built-in tool but the web search is switched off"
         assert s["mcpServers"]["repo"]["includeTools"] == list(server.TOOL_NAMES)
         assert "--skip-trust" in run["argv"] and "--allowed-mcp-server-names" in run["argv"] and "--output-format" in run["argv"]
         assert run["argv"][run["argv"].index("-p") + 1] == "Follow the instructions given on stdin."
