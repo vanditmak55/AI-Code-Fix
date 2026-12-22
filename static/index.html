@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Code Fix &amp; Deploy</title>
+<style>
+:root{--bg:#faf9f5;--panel:#f3f1ea;--card:#fff;--ink:#1f1e1d;--mute:#6f6e68;--line:#e6e3d8;--accent:#c96442;--accent-hover:#b5573a;--accent-ink:#fff;--accent-soft:#f6e6df;--ok:#2d7a57;--ok-soft:#e3f2ea;--warn:#9a6208;--warn-soft:#fbf0d9;--bad:#b3362c;--bad-soft:#fae6e3;--add:#e4f3e9;--del:#fbe7e4;--radius:14px;--shadow:0 1px 2px rgba(31,30,29,.05),0 6px 20px rgba(31,30,29,.05)}
+@media (prefers-color-scheme:dark){:root{--bg:#262624;--panel:#1f1e1d;--card:#30302e;--ink:#f1efe7;--mute:#a7a59b;--line:#46453f;--accent:#d97757;--accent-hover:#e48a6c;--accent-ink:#1f1e1d;--accent-soft:#4a3329;--ok:#5cc596;--ok-soft:#24382e;--warn:#e5b25a;--warn-soft:#3d3220;--bad:#ff8a7e;--bad-soft:#442826;--add:#1f3a2a;--del:#472624;--shadow:none}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+h1,h2,h3,.serif{font-family:ui-serif,"Iowan Old Style","Palatino Linotype",Georgia,serif;font-weight:600;letter-spacing:-.01em}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mute{color:var(--mute)}.small{font-size:13px}.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+code{background:var(--panel);padding:1px 6px;border-radius:6px;font-size:13px;word-break:break-all}
+
+/* layout */
+.app{display:grid;grid-template-columns:264px minmax(0,1fr);min-height:100vh}
+.side{background:var(--panel);border-right:1px solid var(--line);padding:18px 14px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:10px;overflow:auto}
+.brand{display:flex;align-items:center;gap:9px;font-size:18px;margin:2px 6px 8px}
+.brand .logo{width:28px;height:28px;border-radius:9px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-size:15px}
+.side-label{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:12px 8px 0}
+#projList{display:flex;flex-direction:column;gap:2px;flex:1;min-height:0;overflow:auto}
+.proj{display:block;width:100%;text-align:left;border:0;background:transparent;border-radius:10px;padding:8px 10px;cursor:pointer}
+.proj:hover{background:rgba(127,127,127,.12)}
+.proj.on{background:var(--card);box-shadow:0 0 0 1px var(--line)}
+.proj b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.proj span{font-size:12px;color:var(--mute)}
+.proj span.need{color:var(--accent);font-weight:600}.proj span.good{color:var(--ok)}.proj span.fail{color:var(--bad)}
+.aipill{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:9px 12px;cursor:pointer}
+.aipill .dot{width:9px;height:9px;border-radius:50%;background:var(--warn);flex:none}
+.aipill.ready .dot{background:var(--ok)}
+.aipill small{display:block;color:var(--mute);font-size:12px;line-height:1.2}
+.main{padding:30px 26px 90px;min-width:0}
+.wrap{max-width:780px;margin:0 auto}
+#proj{display:flex;flex-direction:column}
+
+/* buttons */
+.btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 14px;cursor:pointer;line-height:1.2}
+.btn:hover{border-color:var(--mute)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.btn.primary:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
+.btn.good{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:600}
+.btn.danger{color:var(--bad);border-color:var(--bad);background:transparent}
+.btn.link{border:0;background:transparent;color:var(--mute);text-decoration:underline;padding:6px 4px}
+.btn.lg{padding:12px 22px;font-size:16px;border-radius:12px}
+.btn.block{width:100%;text-align:center}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+
+/* project header + hero */
+.phead{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:18px;flex-wrap:wrap}
+.phead>div{flex:1 1 320px;min-width:0}
+.phead h1{font-size:28px;margin:0}
+.phead #pSub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.phead>button{flex:none}
+.hero{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:26px;box-shadow:var(--shadow)}
+.stepper{display:flex;align-items:center;flex-wrap:wrap;gap:6px 0}
+.sp{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--mute)}
+.sp+.sp::before{content:"";width:22px;height:1px;background:var(--line);margin:0 8px}
+.sp i{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;border:1px solid var(--line)}
+.sp.done i{background:var(--ok);border-color:var(--ok);color:#fff}
+.sp.now i{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.sp.now{color:var(--ink);font-weight:600}
+.hero-title{font-size:28px;line-height:1.2;margin:18px 0 6px}
+.hero-text{margin:0 0 16px;color:var(--mute);max-width:60ch}
+.hero-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.live{display:flex;align-items:center;gap:10px;margin-top:6px;color:var(--mute)}
+.spin{width:18px;height:18px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
+.switch{display:flex;gap:8px;align-items:flex-start;margin-top:14px;color:var(--mute);font-size:13px;max-width:60ch}
+.switch input{margin-top:3px;accent-color:var(--accent)}
+
+/* cards */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin-top:18px;box-shadow:var(--shadow)}
+.card>h2{margin:0 0 4px;font-size:19px;display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.card>.sub{margin:0 0 12px;color:var(--mute);font-size:14px}
+.chip:empty{display:none}
+.chip{display:inline-block;padding:1px 10px;border-radius:999px;font-size:12px;background:var(--panel);color:var(--mute);vertical-align:middle;white-space:nowrap}
+.chip.high,.chip.conflict,.chip.failed{background:var(--bad-soft);color:var(--bad)}
+.chip.medium,.chip.pending{background:var(--warn-soft);color:var(--warn)}
+.chip.approved,.chip.passed{background:var(--ok-soft);color:var(--ok)}
+
+/* review cards */
+.rc{border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:12px}
+.rc.busy{opacity:.6;pointer-events:none}
+.rc-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.rc-title{font-weight:600;font-size:16px}
+.rc-why{margin:6px 0 0;color:var(--ink)}
+.rc-file{color:var(--mute);font-size:13px;margin-top:2px}
+.rc-actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+details>summary{cursor:pointer;color:var(--mute);font-size:13px;margin-top:10px;list-style:none}
+details>summary::-webkit-details-marker{display:none}
+details>summary::before{content:"›";display:inline-block;width:14px;transition:transform .15s}
+details[open]>summary::before{transform:rotate(90deg)}
+pre.diff{margin:8px 0 0;padding:8px;background:var(--panel);border-radius:8px;overflow:auto;font:12px/1.5 ui-monospace,Consolas,monospace;max-height:280px}
+pre.diff span{display:block;white-space:pre;padding:0 6px}
+pre.diff .add{background:var(--add)}pre.diff .del{background:var(--del)}pre.diff .hunk{color:var(--mute)}pre.diff .meta{display:none}
+.done-row{display:flex;gap:8px;align-items:baseline;padding:6px 0;border-top:1px solid var(--line);font-size:14px}
+.done-row:first-of-type{border-top:0}
+.done-row .grow{flex:1;min-width:0}
+
+/* report */
+.scores{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px 18px;margin:12px 0 6px}
+.sc{display:flex;align-items:center;gap:10px;font-size:13px}
+.sc b{width:96px;font-weight:500;text-transform:capitalize}
+.bar{flex:1;height:8px;border-radius:99px;background:var(--panel);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;background:var(--bad)}
+.bar.m i{background:var(--warn)}.bar.g i{background:var(--ok)}
+.issue{border-top:1px solid var(--line);padding:10px 0}
+.issue:first-of-type{border-top:0}
+.issue summary{display:flex;gap:10px;align-items:center;color:var(--ink);font-size:14px;margin:0}
+.issue summary::before{flex:none}
+.issue .t{flex:1;min-width:0;font-weight:500}
+.issue .body{margin:8px 0 0 24px;font-size:14px}
+.sug{margin-top:8px;padding:8px 12px;background:var(--panel);border-radius:8px;white-space:pre-wrap}
+
+/* tests, deploy */
+.line{display:flex;gap:8px;align-items:baseline;margin:5px 0;font-size:14px}
+.line .ic{width:18px;flex:none;text-align:center;font-weight:700}
+table.t{border-collapse:collapse;width:100%;font-size:13px;margin-top:8px}
+table.t td,table.t th{border-bottom:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
+.box{padding:10px 12px;border-radius:10px;font-size:14px;margin:10px 0}
+.box.good{background:var(--ok-soft);color:var(--ok)}.box.bad{background:var(--bad-soft);color:var(--bad)}.box.warn{background:var(--warn-soft);color:var(--warn)}
+.field{display:block;margin-top:12px;font-weight:600;font-size:13px}
+.field small{font-weight:400;color:var(--mute)}
+input[type=text],input[type=password],input:not([type]),select,textarea{width:100%;margin-top:4px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 11px}
+textarea{resize:vertical}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:520px){.two{grid-template-columns:1fr}}
+
+/* welcome */
+.steps3{display:grid;gap:12px;margin-top:20px}
+.stepcard{display:flex;gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.stepcard .n{width:34px;height:34px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-weight:700;flex:none}
+.stepcard.done .n{background:var(--ok);color:#fff}
+.stepcard .grow{flex:1;min-width:0}
+
+/* chat panel */
+.chat{position:fixed;top:0;right:0;bottom:0;width:min(440px,100vw);background:var(--card);border-left:1px solid var(--line);box-shadow:-10px 0 34px rgba(0,0,0,.1);transform:translateX(105%);visibility:hidden;transition:transform .2s,visibility .2s;display:flex;flex-direction:column;z-index:30}
+.chat.open{transform:none;visibility:visible}
+.chat-head{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}
+.chat-head h2{margin:0;font-size:17px}
+#log{flex:1;overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.msg{padding:9px 13px;border-radius:14px;white-space:pre-wrap;word-break:break-word;max-width:92%}
+.msg.user{align-self:flex-end;background:var(--accent);color:var(--accent-ink)}
+.msg.assistant{align-self:flex-start;background:var(--panel)}
+.msg.step{align-self:flex-start;background:transparent;color:var(--mute);font-size:12.5px;padding:0 4px}
+.msg.error{align-self:flex-start;background:var(--bad-soft);color:var(--bad)}
+.composer{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:flex-end}
+.composer textarea{margin:0;min-height:44px;max-height:140px}
+
+/* dialogs */
+dialog{border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);width:min(600px,94vw);padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+dialog::backdrop{background:rgba(31,30,29,.45)}
+dialog h2{margin:0 0 4px;font-size:22px}
+.opt{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:10px;cursor:pointer}
+.opt:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.opt input{accent-color:var(--accent)}
+.opt .grow{flex:1;min-width:0}
+.opt small{display:block;color:var(--mute)}
+.optbody{margin:8px 4px 0 4px;padding-left:8px;border-left:3px solid var(--accent-soft)}
+.dlg-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+.err{color:var(--bad);font-size:13px;min-height:1.3em;margin-top:6px}
+
+/* toast */
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);max-width:min(560px,92vw);background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.25);z-index:60;display:none;gap:12px;align-items:center}
+#toast button{border:0;background:transparent;color:inherit;cursor:pointer;font-size:18px;line-height:1}
+
+@media (max-width:860px){
+  .app{grid-template-columns:1fr}
+  .side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;border-right:0;border-bottom:1px solid var(--line);padding:12px}
+  .brand{margin:0}.side-label{display:none}
+  #projList{flex-direction:row;flex:1 1 100%;order:5;overflow-x:auto}
+  .proj{width:auto;min-width:130px;border:1px solid var(--line)}
+  .aipill{width:auto}
+  .main{padding:20px 14px 90px}
+  .hero{padding:20px}.hero-title{font-size:24px}
+}
+@media (max-width:520px){.sp{font-size:12px;gap:5px}.sp+.sp::before{width:6px;margin:0 5px}.sp i{width:22px;height:22px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand serif"><span class="logo">✦</span> AI Code Fix</div>
+    <button id="newBtn" class="btn primary block">+ Add a project</button>
+    <div class="side-label">Your projects</div>
+    <nav id="projList" aria-label="Projects"></nav>
+    <button id="aiBtn" class="aipill" title="Choose which AI does the checking"><span class="dot"></span><span><span id="aiLabel">Connect an AI</span><small id="aiSub"></small></span></button>
+  </aside>
+
+  <main class="main">
+    <div class="wrap">
+      <div id="boot" class="mute" style="padding:40px 0">Loading…</div>
+      <section id="welcome" hidden></section>
+      <section id="proj" hidden>
+        <div class="phead" style="order:-2">
+          <div><h1 id="pName" class="serif"></h1><div id="pSub" class="mute small"></div></div>
+          <button id="chatBtn" class="btn">💬 Ask the AI</button>
+        </div>
+        <div id="hero" class="hero" aria-live="polite"></div>
+
+        <section class="card" id="reviewCard"><h2><span>Changes for your OK <span id="fixCount" class="chip"></span></span><span id="approveAllSlot"></span></h2><p class="sub">The AI suggests these changes. Nothing is changed until you press Approve.</p><div id="fixes"></div></section>
+        <section class="card" id="reportCard"><h2><span>What the AI found <span id="reportInfo" class="chip"></span></span></h2><div id="report"></div></section>
+        <section class="card" id="testCard"><h2>Test your changes</h2><div id="testBox"></div></section>
+        <section class="card" id="deployCard"><h2>Publish</h2><div id="deploy"></div></section>
+        <details class="card" id="advanced"><summary style="margin:0;font-size:14px">More options</summary>
+          <h3 class="serif" style="margin:16px 0 4px;font-size:16px">Use Claude.ai or ChatGPT instead of a local AI</h3>
+          <div id="connector" class="small"></div>
+          <h3 class="serif" style="margin:18px 0 6px;font-size:16px">Remove this project</h3>
+          <button id="delBtn" class="btn danger small">Remove from this app</button> <span class="mute small">Deletes the copy of your code kept by this app. Your repository is not touched.</span>
+        </details>
+      </section>
+    </div>
+  </main>
+</div>
+
+<aside id="chatPanel" class="chat" aria-label="Chat with the AI">
+  <div class="chat-head"><h2 class="serif">Ask the AI</h2><span><button id="resetBtn" class="btn small">New chat</button> <button id="chatClose" class="btn small" aria-label="Close">✕</button></span></div>
+  <div id="log" aria-live="polite"></div>
+  <div class="composer"><textarea id="msg" rows="1" placeholder="Ask anything about this project…"></textarea><button id="sendBtn" class="btn primary">Send</button></div>
+  <div class="mute small" style="padding:0 16px 12px">The AI can read your code and suggest changes. It can never change or publish anything by itself.</div>
+</aside>
+
+<div id="toast" role="alert"><span id="toastText"></span><button id="toastClose" aria-label="Dismiss">✕</button></div>
+
+<dialog id="newDlg">
+  <form id="newForm" method="dialog">
+    <h2 class="serif">Add a project</h2>
+    <div class="mute small">Give us your code and where it should go live. We make a private copy to work on.</div>
+    <label class="field">Project name<input name="name" required placeholder="My website"></label>
+    <label class="field">Where is your code? <small>(a Git address)</small><input name="repo_url" required placeholder="https://github.com/you/site.git"></label>
+    <details><summary>Private repository or a different branch?</summary>
+      <label class="field">Branch <small>(optional)</small><input name="branch" placeholder="main"></label>
+      <label class="field">SSH private key <small>(only for private repositories; kept in memory, wiped after the copy)</small><textarea name="ssh_key" rows="3" autocomplete="off" spellcheck="false" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"></textarea></label>
+    </details>
+    <h3 class="serif" style="margin:20px 0 0;font-size:17px">Where should it go live?</h3>
+    <div class="two">
+      <label class="field">How<select name="protocol"><option value="local">A folder on this computer</option><option value="sftp">My web server (SFTP, recommended)</option><option value="ftps">My web server (FTPS)</option><option value="ftp">My web server (FTP, not encrypted)</option></select></label>
+      <label class="field"><span id="dirLabel">Folder on this computer</span><input name="remote_dir" required placeholder="C:\sites\mysite"></label>
+    </div>
+    <div data-remote>
+      <div class="two">
+        <label class="field">Server address<input name="host" placeholder="example.com"></label><label class="field">Port<input name="port" placeholder="22 for SFTP, 21 for FTP"></label>
+        <label class="field">User name<input name="user"></label><label class="field">Password <small>(kept in memory only)</small><input name="password" type="password" autocomplete="new-password"></label>
+      </div>
+      <label class="field">…or a private key <small>(SFTP only)</small><textarea name="private_key" rows="2" autocomplete="off" spellcheck="false"></textarea></label>
+    </div>
+    <div id="newErr" class="err"></div>
+    <div class="dlg-actions"><button type="button" id="newCancel" class="btn">Cancel</button><button type="submit" class="btn primary" id="newOk">Add project</button></div>
+  </form>
+</dialog>
+
+<dialog id="aiDlg">
+  <form id="aiForm" method="dialog">
+    <h2 class="serif">Connect an AI</h2>
+    <div class="mute small">Pick one. The AI can only read your code and suggest changes: you approve everything.</div>
+
+    <label class="opt"><input type="radio" name="engine" value="claude_code" id="ccRadio"><span class="grow"><b>Claude</b> <span id="ccNote" class="chip"></span><small>Uses your Claude subscription through Claude Code on this computer</small></span></label>
+    <div id="ccBox" class="optbody" style="display:none">
+      <div id="ccStatus" class="small"></div>
+      <button type="button" id="ccLoginBtn" class="btn small" style="margin-top:6px">Sign in to Claude</button>
+      <div id="ccStep2" style="display:none;margin-top:8px">
+        <div class="small">1. Open this link and sign in: <a id="ccLink" target="_blank" rel="noopener noreferrer">sign-in page</a></div>
+        <div class="small">2. It shows a code. Paste it here:</div>
+        <div style="display:flex;gap:8px;margin-top:4px"><input id="ccCode" autocomplete="off" spellcheck="false" placeholder="paste the code"><button type="button" id="ccFinish" class="btn primary">Finish</button></div>
+      </div>
+      <div id="ccErr" class="err"></div>
+    </div>
+
+    <label class="opt"><input type="radio" name="engine" value="codex" id="codexRadio"><span class="grow"><b>ChatGPT (Codex)</b> <span id="codexNote" class="chip"></span><small>Uses your ChatGPT subscription through the ChatGPT / Codex app or Codex CLI</small></span></label>
+    <div id="codexBox" class="optbody" style="display:none">
+      <div id="codexStatus" class="small"></div>
+      <button type="button" id="codexLoginBtn" class="btn small" style="margin-top:6px">Sign in to ChatGPT</button>
+      <div id="codexWait" class="small" style="display:none;margin-top:6px">Finish signing in in the browser tab that opened. This page updates by itself. <a id="codexLink" target="_blank" rel="noopener noreferrer" style="display:none">Open the sign-in page</a></div>
+      <label class="field">Model <small>(optional)</small><input name="cli_model_codex" placeholder="leave empty for the default" autocomplete="off"></label>
+      <div class="mute small" style="margin-top:6px">Codex has its own shell. This app stops it the moment it tries to use it and runs it read-only, but it is less strictly locked than the other options. Use it only on your own computer.</div>
+      <div id="codexErr" class="err"></div>
+    </div>
+
+    <label class="opt"><input type="radio" name="engine" value="gemini" id="geminiRadio"><span class="grow"><b>Gemini</b> <span id="geminiNote" class="chip"></span><small>Uses your Google sign-in through the Gemini CLI on this computer</small></span></label>
+    <div id="geminiBox" class="optbody" style="display:none">
+      <div id="geminiStatus" class="small"></div>
+      <div class="small">To sign in: open a terminal, run <code>gemini</code>, choose “Login with Google”, finish in the browser, then press Save here.</div>
+      <label class="field">Model <small>(optional)</small><input name="cli_model_gemini" placeholder="leave empty for the default" autocomplete="off"></label>
+      <div id="geminiErr" class="err"></div>
+    </div>
+
+    <label class="opt"><input type="radio" name="engine" value="api"><span class="grow"><b>An API key</b><small>ChatGPT, Gemini, Claude, Grok, OpenRouter, or a model on your own computer</small></span></label>
+    <div id="apiBox" class="optbody" style="display:none">
+      <div class="two"><label class="field">Provider<select name="provider"></select></label><label class="field">Model<input name="model" placeholder="model name" list="modelHints"></label></div>
+      <datalist id="modelHints"></datalist>
+      <div id="provHelp" class="mute small" style="margin-top:4px"></div>
+      <label class="field">Base URL <small>(only for “Other”)</small><input name="base_url" placeholder="http://127.0.0.1:11434/v1"></label>
+      <label class="field">API key<input name="api_key" type="password" autocomplete="new-password"></label>
+      <div class="mute small">Kept in memory only. After a restart you enter it again.</div>
+    </div>
+
+    <label class="switch" style="margin-top:16px"><input type="checkbox" id="autoChk"> Start the full check automatically when I add a project</label>
+    <div id="aiErr" class="err"></div>
+    <div class="dlg-actions"><button type="button" id="aiCancel" class="btn">Cancel</button><button type="submit" class="btn primary">Save</button></div>
+  </form>
+</dialog>
+
+<script>
+"use strict";
+const $ = (s, r = document) => r.querySelector(s);
+const h = (tag, props = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") e.className = v; else if (k === "on") for (const [ev, fn] of Object.entries(v)) e.addEventListener(ev, fn); else e.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return e;
+};
+let S = { projects: [], ai: {}, claude_code: {}, cli: {}, current: null, fixes: [], report: null, live: "" };
+const CLI = { codex: { label: "ChatGPT (Codex)", install: "npm install -g @openai/codex   (or install the ChatGPT / Codex desktop app: this page finds it by itself)" }, gemini: { label: "Gemini", install: "npm install -g @google/gemini-cli" } };
+const cur = () => S.projects.find(p => p.id === S.current);
+let sending = false, testing = false, publishing = false;
+
+async function api(method, path, body) {
+  const r = await fetch(path, { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || ("HTTP " + r.status));
+  return data;
+}
+let toastTimer;
+function banner(msg) {
+  const t = $("#toast"); clearTimeout(toastTimer);
+  $("#toastText").textContent = msg || ""; t.style.display = msg ? "flex" : "none";
+  if (msg) toastTimer = setTimeout(() => { t.style.display = "none"; }, 14000);
+}
+$("#toastClose").onclick = () => banner("");
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + "s"}`;
+
+// ---------------------------------------------------------------- loading and the one render
+async function load(keep) {
+  const st = await api("GET", "/api/state");
+  S.projects = st.projects; S.ai = st.ai; S.claude_code = st.claude_code; S.cli = st.cli || {}; S.mcp = st.mcp_url;
+  const saved = localStorage.getItem("acf_current");
+  if (!keep || !cur()) S.current = (S.projects.find(p => p.id === saved) || S.projects[0] || {}).id || null;
+  await refreshData(); renderAll();
+}
+async function refreshData() {
+  const p = cur(); S.fixes = []; S.report = null;
+  if (!p || p.status !== "ready") return;
+  const [f, r] = await Promise.all([api("GET", `/api/projects/${p.id}/fixes`), api("GET", `/api/projects/${p.id}/report`)]);
+  S.fixes = f.fixes; S.report = r.report;
+}
+function renderAll() {
+  renderSide();
+  const p = cur();
+  $("#boot").hidden = true; $("#welcome").hidden = !!p; $("#proj").hidden = !p;
+  if (!p) { renderWelcome(); closeChat(); return; }
+  $("#pName").textContent = p.name;
+  const d = p.deploy;
+  $("#pSub").textContent = `${p.repo_url.replace(/^https?:\/\//, "")} → ${d.protocol === "local" ? "folder " + d.remote_dir : d.user + "@" + d.host + ":" + d.remote_dir}`;
+  renderHero(); renderReview(); renderReport(); renderTest(); renderDeploy(); renderConnector();
+  // show each step's card only when its turn has come, so a new user sees one thing at a time
+  const k = stateOf(p), late = ["test", "testing", "failed", "ready", "published"].includes(k);
+  $("#reviewCard").hidden = !S.fixes.length;
+  $("#reportCard").hidden = !S.report;
+  $("#testCard").hidden = !(late || p.test);
+  $("#deployCard").hidden = !(p.test || p.last_deploy);
+  // the card for the step you are on comes first; finished steps move down
+  const order = late ? { testCard: 1, deployCard: 2, reviewCard: 3, reportCard: 4 } : { reviewCard: 1, reportCard: 2, testCard: 3, deployCard: 4 };
+  for (const [id, o] of Object.entries(order)) $("#" + id).style.order = o;
+  $("#hero").style.order = -1; $("#advanced").style.order = 9;
+  $("#sendBtn").disabled = sending;
+}
+async function reload() { await load(true); }
+
+// ---------------------------------------------------------------- the sidebar and the welcome page
+function badge(p) {
+  if (p.status !== "ready") return ["", p.status === "error" ? "Problem" : "Getting the code…"];
+  const f = p.fixes || {}, t = p.test, L = p.last_deploy;
+  if (f.pending) return ["need", `${plural(f.pending, "change")} to review`];
+  if (t && t.ok && !t.stale) return L && L.ok && L.at >= t.at ? ["good", "Published ✓"] : ["good", "Tested ✓ ready"];
+  if (t && !t.ok && !t.stale) return ["fail", "Test failed"];
+  return ["", p.has_report ? "Ready to test" : "Not checked yet"];
+}
+function aiName() {
+  const a = S.ai;
+  return a.engine === "claude_code" ? "Claude" : CLI[a.engine] ? CLI[a.engine].label : ((a.providers || {})[a.provider] || {}).label || "AI";
+}
+function renderSide() {
+  const list = $("#projList"); list.replaceChildren();
+  for (const p of S.projects) {
+    const [cls, text] = badge(p);
+    list.append(h("button", { class: "proj" + (p.id === S.current ? " on" : ""), on: { click: () => selectProject(p.id) } }, h("b", {}, p.name), h("span", { class: cls }, text)));
+  }
+  const ready = aiReady();
+  $("#aiBtn").classList.toggle("ready", ready);
+  $("#aiLabel").textContent = ready ? aiName() : "Connect an AI";
+  $("#aiSub").textContent = ready ? "Connected · tap to change" : "Needed to check your code";
+}
+async function selectProject(id) { S.current = id; localStorage.setItem("acf_current", id); S.live = ""; await refreshData(); renderAll(); renderChat(); }
+function renderWelcome() {
+  const box = $("#welcome"); box.replaceChildren();
+  const ai = aiReady();
+  box.append(h("h1", { class: "serif", style: "font-size:34px;margin:30px 0 6px" }, "Make your website better, safely."),
+    h("p", { class: "mute", style: "font-size:17px;max-width:56ch" }, "An AI checks your code for security problems, SEO issues, slow pages and bugs. You read each suggestion and approve only what you want. Then you test and publish."),
+    h("div", { class: "steps3" },
+      h("div", { class: "stepcard" + (ai ? " done" : "") }, h("div", { class: "n" }, ai ? "✓" : "1"), h("div", { class: "grow" }, h("b", {}, "Connect an AI"), h("div", { class: "mute small" }, ai ? `Connected: ${aiName()}` : "Claude, ChatGPT, Gemini or any API key")), h("button", { class: "btn" + (ai ? "" : " primary"), on: { click: () => $("#aiBtn").click() } }, ai ? "Change" : "Connect")),
+      h("div", { class: "stepcard" }, h("div", { class: "n" }, "2"), h("div", { class: "grow" }, h("b", {}, "Add your project"), h("div", { class: "mute small" }, "Paste your Git address and say where it should go live")), h("button", { class: "btn" + (ai ? " primary" : ""), on: { click: () => $("#newBtn").click() } }, "Add project")),
+      h("div", { class: "stepcard" }, h("div", { class: "n" }, "3"), h("div", { class: "grow" }, h("b", {}, "Review, test, publish"), h("div", { class: "mute small" }, "Approve changes one by one. Nothing goes live until you say so.")))));
+}
+
+// ---------------------------------------------------------------- what to do next (the big card)
+function stateOf(p) {
+  if (p.status !== "ready") return "broken";
+  const f = p.fixes || {}, t = p.test, L = p.last_deploy;
+  if (sending) return "working";
+  if (!aiReady() && !p.has_report && !S.fixes.length) return "noai";
+  if (!p.has_report && !S.fixes.length) return "start";
+  if (f.pending) return "review";
+  if (testing) return "testing";
+  if (!t || t.stale) return "test";
+  if (!t.ok) return "failed";
+  return L && L.ok && L.at >= t.at ? "published" : "ready";
+}
+const STEP_OF = { noai: 0, start: 0, working: 0, review: 1, test: 2, testing: 2, failed: 2, ready: 3, published: 4, broken: 0 };
+const runCodeOn = () => localStorage.getItem("acf_run_code") === "1";
+function runCodeSwitch() {
+  const chk = h("input", { type: "checkbox" }); chk.checked = runCodeOn(); chk.onchange = () => localStorage.setItem("acf_run_code", chk.checked ? "1" : "0");
+  return h("label", { class: "switch" }, chk, "Also start my site on this computer and open its pages, and run the project's own tests. This runs your project's code here.");
+}
+function renderHero() {
+  const p = cur(), box = $("#hero"); box.replaceChildren(); if (!p) return;
+  const k = stateOf(p), f = p.fixes || {}, t = p.test, L = p.last_deploy, pend = f.pending || 0;
+  const step = STEP_OF[k];
+  const names = ["Check", "Review", "Test", "Publish"];
+  box.append(h("div", { class: "stepper" }, names.map((n, i) => h("div", { class: "sp " + (i < step ? "done" : i === step ? "now" : "") }, h("i", {}, i < step ? "✓" : String(i + 1)), n))));
+  const title = (x) => box.append(h("h2", { class: "hero-title serif" }, x));
+  const text = (x) => box.append(h("p", { class: "hero-text" }, x));
+  const acts = (...b) => box.append(h("div", { class: "hero-actions" }, b));
+  const B = (label, fn, cls = "primary lg") => h("button", { class: "btn " + cls, on: { click: fn } }, label);
+  if (k === "broken") { title(p.status === "error" ? "This project could not be set up" : "Getting your code…"); text(p.error || "Please wait a moment."); return; }
+  if (k === "noai") { title("Connect an AI first"); text("The AI does the checking. Choose Claude, ChatGPT, Gemini or an API key. It takes a minute."); acts(B("Connect an AI", () => $("#aiBtn").click())); return; }
+  if (k === "start") { title("Let's check your code"); text("The AI will look for security problems, SEO issues, slow pages and bugs. It only reads: nothing changes until you approve."); acts(B("Start the check", () => send("full_check")), h("span", { class: "mute small" }, "Takes a few minutes")); return; }
+  if (k === "working") { title("Checking your code…"); text("You can keep this page open. The AI is reading your files."); box.append(h("div", { class: "live" }, h("span", { class: "spin" }), h("span", {}, S.live || "Starting…"))); acts(B("Watch in chat", openChat, "")); return; }
+  if (k === "review") {
+    title(`${plural(pend, "change")} ready for your OK`); text("Read each one below. Approve the ones you want, skip the rest. Nothing is changed until you approve.");
+    acts(B("Review the changes", () => $("#reviewCard").scrollIntoView({ behavior: "smooth", block: "start" })), pend > 1 ? B(`Approve all ${pend}`, approveAll, "good lg") : null); return;
+  }
+  if (k === "test" || k === "testing") {
+    title(k === "testing" ? "Testing your changes…" : f.approved ? "Now let's test the changes" : "Let's make sure everything works");
+    text(k === "testing" ? "Checking every file and, if you chose, opening your site's pages." : "We check every file still works before anything goes live.");
+    if (k === "testing") { box.append(h("div", { class: "live" }, h("span", { class: "spin" }), h("span", {}, "This can take a minute"))); return; }
+    acts(B("Run tests", () => doTests())); box.append(runCodeSwitch()); return;
+  }
+  if (k === "failed") {
+    title("A test failed"); text(t.summary);
+    acts(B("Ask the AI to fix it", () => askFix(t)), B("Run tests again", () => doTests(), "lg")); return;
+  }
+  if (k === "ready") {
+    title("All tests passed. Ready to publish."); text(`Your approved changes (${f.approved || 0}) will be sent to ${targetText(p)}.`);
+    acts(p.needs_deploy_secret ? B("Enter the server password", () => $("#deployCard").scrollIntoView({ behavior: "smooth" })) : B("Publish now", () => publish(false))); return;
+  }
+  if (k === "published") {
+    title("Published ✓"); text(`${plural(L.uploaded, "file")} were sent to ${niceTarget(L.target)} on ${new Date(L.at * 1000).toLocaleString()}.`);
+    acts(B("Run a new check", () => send("full_check"), "lg")); return;
+  }
+}
+const niceTarget = (t) => String(t || "").replace(/^this computer:/, "the folder ");
+function targetText(p) { const d = p.deploy; return d.protocol === "local" ? `the folder ${d.remote_dir} on this computer` : `${d.protocol.toUpperCase()} server ${d.host} (${d.remote_dir})`; }
+function askFix(t) {
+  openChat();
+  send(null, `The tests failed: ${t.summary} Read the test results with get_test_results and propose corrected fixes for what failed.`);
+}
+
+// ---------------------------------------------------------------- approvals
+function diffCounts(text) {
+  let a = 0, d = 0;
+  for (const l of (text || "").split("\n")) { if (l.startsWith("+++") || l.startsWith("---")) continue; if (l[0] === "+") a++; else if (l[0] === "-") d++; }
+  return [a, d];
+}
+function diffEl(text) {
+  const pre = h("pre", { class: "diff" });
+  for (const line of (text || "").split("\n")) {
+    if (!line) continue;
+    const c = line.startsWith("+++") || line.startsWith("---") ? "meta" : line.startsWith("@@") ? "hunk" : line[0] === "+" ? "add" : line[0] === "-" ? "del" : "";
+    pre.append(h("span", { class: c }, line));
+  }
+  return pre;
+}
+function issueFor(fid) { return ((S.report || {}).issues || []).find(i => i.fix_id === fid); }
+function renderReview() {
+  const box = $("#fixes"), slot = $("#approveAllSlot"); box.replaceChildren(); slot.replaceChildren();
+  const fixes = S.fixes, pending = fixes.filter(f => f.status === "pending"), conflict = fixes.filter(f => f.status === "conflict"), decided = fixes.filter(f => f.status === "approved" || f.status === "rejected");
+  $("#fixCount").textContent = pending.length ? `${pending.length} waiting` : fixes.length ? "all decided" : "";
+  $("#fixCount").hidden = !fixes.length;
+  if (pending.length > 1) slot.append(h("button", { class: "btn good small", on: { click: approveAll } }, `Approve all ${pending.length}`));
+  if (!fixes.length) { box.append(h("div", { class: "mute" }, "No changes yet. Start the check and the AI will suggest them here.")); return; }
+  if (!pending.length && !conflict.length) box.append(h("div", { class: "box good" }, "You have decided every change. Next: run the tests."));
+  for (const f of [...pending, ...conflict]) {
+    const iss = issueFor(f.id), [a, d] = diffCounts(f.diff);
+    const card = h("div", { class: "rc", "data-fix": f.id },
+      h("div", { class: "rc-head" }, h("div", {}, h("div", { class: "rc-title" }, iss ? iss.title : f.explanation.split(/(?<=[.!?])\s/)[0]), h("div", { class: "rc-file" }, f.file)), iss ? h("span", { class: "chip " + iss.severity }, iss.severity + " priority") : null),
+      h("p", { class: "rc-why" }, iss ? iss.problem : f.explanation),
+      iss && iss.suggestion ? h("div", { class: "sug" }, "What the AI suggests: " + iss.suggestion) : null,
+      f.note ? h("div", { class: "box warn" }, f.note) : null,
+      h("details", {}, h("summary", {}, `Show the code change (${a} added, ${d} removed)`), diffEl(f.diff)),
+      h("div", { class: "rc-actions" }, f.status === "pending" ? h("button", { class: "btn good", on: { click: () => decide(f.id, "approve", card) } }, "Approve") : null, h("button", { class: "btn", on: { click: () => decide(f.id, "reject", card) } }, f.status === "pending" ? "Skip this one" : "Dismiss")));
+    box.append(card);
+  }
+  if (decided.length) box.append(h("details", { style: "margin-top:14px" }, h("summary", {}, `Already decided (${decided.length})`), decided.map(f => h("div", { class: "done-row" }, h("span", { class: "chip " + f.status }, f.status === "approved" ? "approved" : "skipped"), h("span", { class: "grow" }, h("b", {}, f.file), " — ", f.explanation.split(/(?<=[.!?])\s/)[0])))));
+}
+async function decide(id, action, card) {
+  if (card) card.classList.add("busy");
+  try { await api("POST", `/api/fixes/${id}/${action}`, {}); banner(""); } catch (e) { banner(e.message); }
+  await reload();
+}
+async function approveAll() {
+  const list = S.fixes.filter(f => f.status === "pending");
+  if (!list.length || !confirm(`Approve all ${list.length} changes?\n\n` + list.map(f => "• " + f.file).join("\n") + "\n\nYou can still test everything before publishing.")) return;
+  for (const f of list) { try { await api("POST", `/api/fixes/${f.id}/approve`, {}); } catch (e) { banner(`${f.file}: ${e.message}`); break; } }
+  await reload();
+}
+
+// ---------------------------------------------------------------- report
+const scoreClass = (n) => n >= 8 ? "g" : n >= 5 ? "m" : "";
+function renderReport() {
+  const box = $("#report"), r = S.report; box.replaceChildren(); $("#reportInfo").textContent = ""; $("#reportInfo").hidden = true;
+  if (!r) { box.append(h("div", { class: "mute" }, "Nothing yet. After the check, you will see a score for each area and every issue here, each with a suggestion.")); return; }
+  const sev = { high: 0, medium: 0, low: 0 }; for (const i of r.issues) sev[i.severity]++;
+  $("#reportInfo").hidden = false; $("#reportInfo").textContent = `${plural(r.issues.length, "issue")}`;
+  box.append(h("p", { style: "margin:0" }, r.summary));
+  box.append(h("div", { class: "scores" }, Object.entries(r.scores).map(([k, v]) => h("div", { class: "sc" }, h("b", {}, k), h("div", { class: "bar " + scoreClass(v) }, h("i", { style: `width:${v * 10}%` })), h("span", {}, `${v}/10`)))));
+  for (const s of ["high", "medium", "low"]) for (const i of r.issues.filter(x => x.severity === s)) {
+    const tag = i.fix_id ? (i.fix_status === "approved" ? ["approved", "Fixed ✓"] : i.fix_status === "rejected" ? ["", "Skipped"] : ["pending", "Fix waiting"]) : i.needs_owner ? ["medium", "Your decision"] : ["", "Suggestion only"];
+    box.append(h("details", { class: "issue" },
+      h("summary", {}, h("span", { class: "chip " + s }, s), h("span", { class: "t" }, i.title), h("span", { class: "chip " + tag[0] }, tag[1])),
+      h("div", { class: "body" }, i.file ? h("div", { class: "mute small" }, `${i.area} · ${i.file}${i.line ? ":" + i.line : ""}`) : h("div", { class: "mute small" }, i.area), h("div", { style: "margin-top:4px" }, i.problem), h("div", { class: "sug" }, "Suggestion: " + i.suggestion))));
+  }
+  if (r.not_checked) box.append(h("div", { class: "box warn", style: "margin-top:12px" }, "Could not be checked from the code: " + r.not_checked));
+}
+
+// ---------------------------------------------------------------- tests
+async function doTests() {
+  const p = cur(); if (!p || testing) return;
+  testing = true; renderAll();
+  try { await api("POST", `/api/projects/${p.id}/test`, { run_code: runCodeOn() }); banner(""); } catch (e) { banner(e.message); }
+  testing = false; await reload();
+}
+function renderTest() {
+  const p = cur(), box = $("#testBox"); box.replaceChildren(); if (!p || p.status !== "ready") return;
+  const t = p.test, pend = (p.fixes || {}).pending || 0;
+  if (!t) box.append(h("div", { class: "mute" }, "We check that every PHP, JavaScript, Python and JSON file still works (nothing is run), and optionally open your site's pages."));
+  if (pend) box.append(h("div", { class: "box warn" }, `${plural(pend, "change")} still waiting for your OK. Decide them first, then test.`));
+  if (t) {
+    box.append(h("div", { class: "box " + (t.ok ? "good" : "bad") }, (t.ok ? "✓ Passed. " : "✕ Failed. ") + t.summary));
+    if (t.stale) box.append(h("div", { class: "box warn" }, "Out of date: changes were approved after this test. Run it again."));
+    box.append(h("div", { id: "testDetails" }));
+    showTestDetails().catch(() => {});
+  }
+  box.append(runCodeSwitch(), h("div", { style: "margin-top:12px" }, h("button", { class: "btn primary", disabled: testing ? "" : null, on: { click: doTests } }, testing ? "Testing…" : t ? "Run the tests again" : "Run tests")));
+  if (testing) box.querySelector("button.primary").disabled = true;
+}
+async function showTestDetails() {
+  const p = cur(); if (!p || !p.test) return;
+  const { test } = await api("GET", `/api/projects/${p.id}/test`), box = $("#testDetails"); if (!test || !box) return;
+  box.replaceChildren();
+  const n = Object.values(test.syntax.checked).reduce((a, b) => a + b, 0);
+  box.append(h("div", { class: "line" }, h("span", { class: "ic " + (test.syntax.failed.length ? "bad" : "ok") }, test.syntax.failed.length ? "✕" : "✓"), h("span", {}, `${plural(n, "file")} checked for errors` + (test.syntax.failed.length ? `, ${test.syntax.failed.length} with problems` : ", none found"))));
+  for (const f of test.syntax.failed) box.append(h("div", { class: "box bad small" }, `${f.file}: ${f.error}` + (f.changed_by_fix ? "  (changed by an approved fix)" : "")));
+  for (const v of Object.values(test.syntax.skipped)) box.append(h("div", { class: "box warn small" }, v));
+  for (const x of test.tests || []) box.append(h("div", { class: "line" }, h("span", { class: "ic " + (x.status === "failed" ? "bad" : x.status === "passed" ? "ok" : "mute") }, x.status === "failed" ? "✕" : x.status === "passed" ? "✓" : "–"), h("span", {}, `${x.name}: ${x.status}` + (x.status !== "passed" && x.output ? " — " + x.output.slice(0, 240) : ""))));
+  if (test.site && test.site.skipped) box.append(h("div", { class: "line mute" }, h("span", { class: "ic" }, "–"), h("span", {}, "Site not opened: " + test.site.skipped)));
+  if (test.site && test.site.pages) {
+    const nb = test.site.newly_broken.length;
+    box.append(h("div", { class: "line" }, h("span", { class: "ic " + (nb ? "bad" : "ok") }, nb ? "✕" : "✓"), h("span", {}, `Opened ${plural(test.site.pages.length, "page")} of your site` + (nb ? `, ${nb} broken by the changes` : ", none broken by the changes"))));
+    const tb = h("table", { class: "t" }, h("tr", {}, h("th", {}, "Page"), h("th", {}, "Status"), h("th", {}, "Before the changes"), h("th", {}, "Problem")));
+    for (const pg of test.site.pages) tb.append(h("tr", {}, h("td", {}, pg.path), h("td", {}, String(pg.status)), h("td", {}, pg.before == null ? "-" : pg.before === "ok" ? "fine" : "already broken"), h("td", { class: pg.problem ? "bad" : "" }, pg.problem || "ok")));
+    box.append(h("details", {}, h("summary", {}, "Show the pages"), tb));
+  }
+}
+
+// ---------------------------------------------------------------- publish
+async function publish(force) {
+  const p = cur(); if (!p || publishing) return;
+  if (force && !confirm("The tests have not passed. Publish anyway?")) return;
+  publishing = true; renderDeploy();
+  try { await api("POST", `/api/projects/${p.id}/deploy`, {}); banner(""); } catch (e) { banner(e.message); }
+  publishing = false; await reload();
+}
+function renderDeploy() {
+  const p = cur(), box = $("#deploy"); box.replaceChildren(); if (!p) return;
+  const d = p.deploy, t = p.test, passed = !!(t && t.ok && !t.stale), pend = (p.fixes || {}).pending || 0;
+  box.append(h("div", {}, "Your approved changes will be sent to ", h("b", {}, targetText(p)), "."));
+  if (d.protocol === "ftp") box.append(h("div", { class: "box warn" }, "Plain FTP is not encrypted: the password and files travel in clear text."));
+  if (p.needs_deploy_secret) {
+    const pw = h("input", { type: "password", autocomplete: "new-password", placeholder: "server password" });
+    const key = h("textarea", { rows: "2", placeholder: "or a private key", spellcheck: "false" });
+    box.append(h("div", { class: "box warn" }, "The server password is not in memory (it is never saved). Enter it again:"), pw, key,
+      h("button", { class: "btn", style: "margin-top:8px", on: { click: async () => { try { await api("POST", `/api/projects/${p.id}/secrets`, { deploy_password: pw.value, deploy_key: key.value }); await reload(); } catch (e) { banner(e.message); } } } }, "Use for this session"));
+  }
+  if (pend) box.append(h("div", { class: "box warn" }, `${plural(pend, "change")} still waiting for your OK and will NOT be in this upload.`));
+  const btn = h("button", { class: "btn primary lg", style: "margin-top:12px", on: { click: () => publish(false) } }, publishing ? "Publishing…" : "Publish now");
+  btn.disabled = !passed || publishing || p.needs_deploy_secret;
+  box.append(h("div", {}, btn));
+  if (!passed) {
+    box.append(h("div", { class: "mute small", style: "margin-top:8px" }, !t ? "Publishing unlocks after your tests pass." : t.stale ? "Your tests are out of date because changes were approved. Run them again." : "The tests failed. Fix the problem and run them again."),
+      h("button", { class: "btn link small", on: { click: () => publish(true) } }, "Publish without passing tests"));
+  }
+  const L = p.last_deploy;
+  if (L) box.append(h("div", { style: "margin-top:12px" },
+    h("div", { class: "box " + (L.ok ? "good" : "bad") }, L.ok ? `✓ Published: ${plural(L.uploaded, "file")} sent to ${niceTarget(L.target)}` : `Not complete: ${L.uploaded} of ${L.total} files were sent.`),
+    (L.warnings || []).map(w => h("div", { class: "box warn small" }, w)), (L.errors || []).map(w => h("div", { class: "box bad small" }, w)), h("div", { class: "mute small" }, new Date(L.at * 1000).toLocaleString())));
+}
+function renderConnector() {
+  const p = cur(), box = $("#connector"); box.replaceChildren(); if (!p) return;
+  box.append(
+    h("div", {}, "Start a tunnel (", h("code", {}, "cloudflared tunnel --url http://localhost:8000"), "), add ", h("code", {}, "https://<tunnel>/mcp"), " as a custom connector in Claude.ai, then tell Claude:"),
+    h("div", { style: "margin-top:6px" }, h("code", {}, `Work on project id ${p.id}`)),
+    h("div", { style: "margin-top:6px" }, "Then use the ", h("code", {}, "full_check"), " prompt (or say “run the full check”). It saves the report on this page. After you approve the changes and the tests pass, you publish from here: the AI cannot publish."),
+    h("div", { class: "mute", style: "margin-top:6px" }, "Anyone with the tunnel address and this id can read the code, so keep both private."));
+}
+
+// ---------------------------------------------------------------- chat
+function addMsg(kind, role, text) {
+  const cls = kind === "step" ? "step" : kind === "error" ? "error" : role;
+  const e = h("div", { class: "msg " + cls }, text);
+  $("#log").append(e); $("#log").scrollTop = 1e9; return e;
+}
+async function renderChat() {
+  const p = cur(); $("#log").replaceChildren(); if (!p || p.status !== "ready") return;
+  const { messages } = await api("GET", `/api/projects/${p.id}/chat/history`);
+  for (const m of messages) addMsg(m.kind, m.role, m.content);
+  if (!messages.length) $("#log").append(h("div", { class: "mute small" }, "Ask a question, for example: “Is my contact form safe?” or “Why is my site slow?”"));
+}
+function openChat() { $("#chatPanel").classList.add("open"); renderChat(); setTimeout(() => $("#msg").focus(), 200); }
+function closeChat() { $("#chatPanel").classList.remove("open"); }
+$("#chatBtn").onclick = openChat; $("#chatClose").onclick = closeChat;
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeChat(); });
+
+const FULL_CHECK_LABEL = "Full check: security, SEO, speed, accessibility and bugs.";
+async function send(preset, override) {
+  const full = preset === "full_check";
+  const p = cur(), text = full ? FULL_CHECK_LABEL : (override || $("#msg").value.trim());
+  if (!p || !text || sending) return;
+  sending = true; S.live = ""; if (!override) $("#msg").value = ""; renderAll();
+  if ($("#log .mute")) $("#log").replaceChildren();
+  addMsg("msg", "user", text);
+  try {
+    const r = await fetch(`/api/projects/${p.id}/chat`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(full ? { preset: "full_check" } : { message: text }) });
+    if (!r.ok) { const d = await r.json().catch(() => ({})); addMsg("error", "assistant", d.error || ("HTTP " + r.status)); banner(d.error || ("HTTP " + r.status)); return; }
+    const reader = r.body.getReader(), dec = new TextDecoder(); let buf = "";
+    for (;;) {
+      const { value, done } = await reader.read(); if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i; while ((i = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!line) continue;
+        const ev = JSON.parse(line);
+        if (ev.type === "step") { addMsg("step", "assistant", ev.text); S.live = ev.text; renderHero(); }
+        else if (ev.type === "reply") addMsg("msg", "assistant", ev.text);
+        else if (ev.type === "error") { addMsg("error", "assistant", ev.text); banner(ev.text); }
+      }
+    }
+  } catch (e) { addMsg("error", "assistant", "Connection problem: " + e.message); banner("Connection problem: " + e.message); }
+  finally { sending = false; S.live = ""; await reload(); }
+}
+// Is an AI connected well enough to answer? (the server still checks again and says what is missing)
+function aiReady() {
+  const a = S.ai, cc = S.claude_code;
+  if (!a || !a.providers) return false;
+  if (a.engine === "claude_code") return !!(cc.installed && cc.logged_in);
+  if (CLI[a.engine]) { const c = S.cli[a.engine] || {}; return !!(c.installed && c.logged_in !== false); }
+  const prov = a.providers[a.provider] || {}, base = a.base_url || prov.base || "";
+  const local = /^http:\/\/(localhost|127\.)/.test(base);
+  return !!((a.model || prov.default_model) && (a.api_key_set || local) && (a.provider === "anthropic" || base));
+}
+const autoOn = () => localStorage.getItem("acf_auto_check") !== "0";
+// Runs the full check by itself once a repository and an AI are both connected (only for a project with no chat yet).
+async function maybeAutoCheck() {
+  const p = cur();
+  if (!p || p.status !== "ready" || sending || !autoOn() || !aiReady()) return;
+  const { messages } = await api("GET", `/api/projects/${p.id}/chat/history`);
+  if (messages.length === 0) await send("full_check");
+}
+$("#sendBtn").onclick = () => send();
+$("#msg").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
+$("#resetBtn").onclick = async () => { if (!confirm("Start a new chat? The chat history for this project is cleared (your changes and report stay).")) return; await api("POST", `/api/projects/${S.current}/chat/reset`, {}); await renderChat(); };
+$("#delBtn").onclick = async () => { const p = cur(); if (!p || !confirm(`Remove “${p.name}” and its copy of your code from this app? Your repository is not touched.`)) return; await api("DELETE", `/api/projects/${p.id}`); await load(false); };
+
+// ---------------------------------------------------------------- add a project
+function remoteFields() {
+  const proto = $("#newForm [name=protocol]").value, local = proto === "local";
+  document.querySelectorAll("#newDlg [data-remote]").forEach(e => e.style.display = local ? "none" : "");
+  $("#dirLabel").textContent = local ? "Folder on this computer" : "Folder on the server";
+  $("#newForm [name=remote_dir]").placeholder = local ? "C:\\sites\\mysite" : "/var/www/html  or  public_html";
+  $("#newForm [name=port]").placeholder = proto === "sftp" ? "22" : "21";
+}
+$("#newBtn").onclick = () => { $("#newForm").reset(); $("#newErr").textContent = ""; remoteFields(); $("#newDlg").showModal(); };
+$("#newCancel").onclick = () => $("#newDlg").close();
+$("#newForm [name=protocol]").onchange = remoteFields;
+$("#newForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const f = Object.fromEntries(new FormData($("#newForm")));
+  const body = { name: f.name, repo_url: f.repo_url, branch: f.branch, ssh_key: f.ssh_key, deploy: { protocol: f.protocol, remote_dir: f.remote_dir, host: f.host, port: f.port, user: f.user, password: f.password, private_key: f.private_key } };
+  $("#newOk").disabled = true; $("#newOk").textContent = "Getting your code…"; $("#newErr").textContent = "";
+  try { const p = await api("POST", "/api/projects", body); $("#newDlg").close(); S.current = p.id; localStorage.setItem("acf_current", p.id); await load(true); maybeAutoCheck(); }
+  catch (e) { $("#newErr").textContent = e.message; }
+  $("#newOk").disabled = false; $("#newOk").textContent = "Add project";
+});
+
+// ---------------------------------------------------------------- connect an AI
+const PROVIDER_HELP = {
+  anthropic: "Claude. Get a key at console.anthropic.com. Leave the model empty for the default.",
+  openai: "ChatGPT / OpenAI. Get a key at platform.openai.com/api-keys, then type a model name from your dashboard.",
+  gemini: "Gemini. Get a free key at aistudio.google.com/apikey, then type a Gemini model name.",
+  xai: "Grok. Get a key at console.x.ai, then type a Grok model name.",
+  openrouter: "OpenRouter. Get a key at openrouter.ai/keys. Pick a model that supports tools (many free ones do not).",
+  custom: "Any OpenAI-compatible server. For Ollama: base URL http://127.0.0.1:11434/v1, no key, and a model you pulled."
+};
+function engineBoxes() {
+  const f = $("#aiForm"), eng = f.engine.value;
+  $("#apiBox").style.display = eng === "api" ? "" : "none"; $("#ccBox").style.display = eng === "claude_code" ? "" : "none";
+  for (const k of Object.keys(CLI)) $("#" + k + "Box").style.display = eng === k ? "" : "none";
+  $("#provHelp").textContent = PROVIDER_HELP[f.provider.value] || "";
+  const dl = $("#modelHints"); dl.replaceChildren();
+  const d = (S.ai.providers[f.provider.value] || {}).default_model; if (d) dl.append(h("option", { value: d }));
+}
+function ccStatusText() {
+  const cc = S.claude_code;
+  $("#ccStatus").textContent = !cc.installed ? "Claude Code is not installed on this computer." : cc.logged_in ? "Signed in. ✓" : "Installed, but not signed in.";
+  $("#ccLoginBtn").style.display = cc.installed && !cc.logged_in ? "" : "none";
+}
+function cliStatusText(k) {
+  const c = S.cli[k] || {}, note = $("#" + k + "Note");
+  $("#" + k + "Radio").disabled = !c.installed;
+  $("#" + k + "Status").textContent = !c.installed ? `${CLI[k].label} is not installed on this computer. Install it with: ${CLI[k].install}` : c.logged_in ? "Signed in. ✓" : c.logged_in === false ? "Installed, but not signed in." : "Installed. Whether you are signed in cannot be checked from here; if a chat says so, sign in as described below.";
+  note.textContent = !c.installed ? "not installed" : c.logged_in === false ? "sign-in needed" : c.logged_in ? "ready" : "";
+  if (k === "codex") $("#codexLoginBtn").style.display = c.installed && !c.logged_in ? "" : "none";
+}
+$("#codexLoginBtn").onclick = async () => {
+  $("#codexErr").textContent = "";
+  try {
+    const r = await api("POST", "/api/cli/codex/login", {});
+    $("#codexWait").style.display = ""; const a = $("#codexLink");
+    if (r.url && /^https:\/\//.test(r.url)) { a.href = r.url; a.style.display = ""; } else a.style.display = "none";
+    for (let i = 0; i < 120 && $("#aiDlg").open; i++) {
+      await new Promise(res => setTimeout(res, 2500));
+      const st = await api("GET", "/api/state?fresh=1"); S.cli = st.cli;
+      if (S.cli.codex.logged_in) break;
+    }
+    $("#codexWait").style.display = "none"; cliStatusText("codex");
+  } catch (e) { $("#codexErr").textContent = e.message; }
+};
+$("#ccLoginBtn").onclick = async () => {
+  $("#ccErr").textContent = "";
+  try {
+    const r = await api("POST", "/api/claude/login", {});
+    const a = $("#ccLink"); if (/^https:\/\//.test(r.url)) { a.href = r.url; $("#ccStep2").style.display = ""; window.open(r.url, "_blank", "noopener"); }
+  } catch (e) { $("#ccErr").textContent = e.message; }
+};
+$("#ccFinish").onclick = async () => {
+  $("#ccErr").textContent = ""; $("#ccFinish").disabled = true; $("#ccFinish").textContent = "Checking…";
+  try { await api("POST", "/api/claude/login/code", { code: $("#ccCode").value }); $("#ccCode").value = ""; $("#ccStep2").style.display = "none"; const st = await api("GET", "/api/state"); S.claude_code = st.claude_code; ccStatusText(); $("#ccNote").textContent = "ready"; }
+  catch (e) { $("#ccErr").textContent = e.message; }
+  $("#ccFinish").disabled = false; $("#ccFinish").textContent = "Finish";
+};
+$("#aiForm").addEventListener("change", engineBoxes);
+$("#aiBtn").onclick = async () => {
+  try { const st = await api("GET", "/api/state"); S.claude_code = st.claude_code; S.ai = st.ai; S.cli = st.cli || {}; } catch (e) { /* keep what we have */ }
+  const a = S.ai, f = $("#aiForm"); $("#aiErr").textContent = "";
+  const sel = f.provider; sel.replaceChildren();
+  for (const [k, v] of Object.entries(a.providers)) sel.append(h("option", { value: k }, v.label));
+  sel.value = a.provider; f.model.value = a.model || ""; f.base_url.value = a.base_url || ""; f.api_key.value = "";
+  f.api_key.placeholder = a.api_key_set ? "(a key is held in memory; type to replace)" : "";
+  f.engine.value = a.engine;
+  const cc = S.claude_code; $("#ccRadio").disabled = !cc.installed;
+  $("#ccNote").textContent = !cc.installed ? "not installed" : cc.logged_in === false ? "sign-in needed" : "ready";
+  $("#ccStep2").style.display = "none"; $("#ccErr").textContent = ""; ccStatusText();
+  for (const k of Object.keys(CLI)) { cliStatusText(k); f["cli_model_" + k].value = (a.cli_model || {})[k] || ""; $("#" + k + "Err").textContent = ""; }
+  $("#codexWait").style.display = "none"; $("#autoChk").checked = autoOn(); engineBoxes();
+  $("#aiDlg").showModal();
+};
+$("#aiCancel").onclick = () => { api("POST", "/api/claude/login/cancel", {}).catch(() => {}); $("#aiDlg").close(); };
+$("#aiForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const f = Object.fromEntries(new FormData($("#aiForm"))); const body = { engine: f.engine, provider: f.provider, model: f.model, base_url: f.base_url };
+  if (CLI[f.engine]) body.cli_model = f["cli_model_" + f.engine];
+  if (f.api_key) body.api_key = f.api_key;
+  localStorage.setItem("acf_auto_check", $("#autoChk").checked ? "1" : "0");
+  try { await api("POST", "/api/ai", body); $("#aiDlg").close(); await load(true); maybeAutoCheck(); } catch (e) { $("#aiErr").textContent = e.message; }
+});
+
+load(false).then(renderChat).catch(e => banner(e.message));
+</script>
+</body>
+</html>

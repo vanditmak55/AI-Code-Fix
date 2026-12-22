@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest>=8
+pyftpdlib>=2
+pyopenssl>=24

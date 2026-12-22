@@ -1,0 +1,23 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Everything this app creates while it runs (projects, clones of the code it checks, chats, logs, copies of programs)
+data.db
+data.db-journal
+workspaces/
+known_hosts
+logs/
+bin/
+claude-cwd/
+codex-cwd/
+gemini-cwd/
+
+# Secrets and local settings
+.env
+.env.*
+*.pem
+*.key
+id_rsa*
