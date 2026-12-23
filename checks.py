@@ -32,7 +32,7 @@ import httpx
 import preview
 
 HERE = Path(__file__).resolve().parent
-UA = "Mozilla/5.0 (compatible; AI-Code-Fix site check)"
+UA = "Mozilla/5.0 (compatible; CAH site check)"
 SEVERITIES = ("critical", "high", "medium", "low")
 LIGHTHOUSE = "13.9.1"
 
@@ -730,8 +730,8 @@ PLAIN = {"color-contrast": "Text with too little contrast", "button-name": "Butt
 
 
 RUN: dict[str, Callable[["Job"], list[dict]]] = {"osv": run_osv, "gitleaks": run_leaks, "betterleaks": lambda c: run_leaks(c, "betterleaks"), "code": run_code, "headers": run_headers, "observatory": run_observatory, "crawl": run_crawl, "pages": run_pages, "psi": run_psi}
-STEPS = {"osv": "Looking up known holes in the packages", "gitleaks": "Looking for secrets in the code", "betterleaks": "Looking for secrets in the code", "code": "Looking for risky code", "headers": "Checking the site's protection", "observatory": "Asking MDN Observatory",
-         "crawl": "Reading the site the way a search engine does", "pages": "Opening the pages in a browser", "psi": "Asking PageSpeed Insights"}
+STEPS = {"osv": "Looking for outdated building blocks", "gitleaks": "Looking for passwords left in the code", "betterleaks": "Looking for passwords left in the code", "code": "Looking for ways a stranger could get in", "headers": "Checking how well visitors are protected", "observatory": "Asking a public service how safe the site is",
+         "crawl": "Reading your pages the way Google does", "pages": "Opening your pages on a computer and a phone", "psi": "Asking Google how fast the site is"}
 
 
 # ---------------------------------------------------------------- one run
@@ -744,6 +744,7 @@ class Job:
         self.scores: dict[str, list[tuple[int, int]]] = {}
         self.extra: dict[str, Any] = {}
         self.shots: dict[str, bytes] = {}
+        self.through = 0
         said = [""]
 
         def once(t: str) -> None:
@@ -779,6 +780,9 @@ class Job:
                 state[t] = {"ok": None if str(e).startswith(("The project", "No code")) else False, "note": str(e)}
             except Exception as e:  # one tool that fails must not lose the others' results
                 state[t] = {"ok": False, "note": f"It failed: {type(e).__name__}: {str(e)[:200]}"}
+            finally:
+                with lock:
+                    self.through += 1
 
         code = [t for t in self.tools if t not in ("crawl", "pages", "html") and not TOOLS[t].get("live") and t != "headers"]
         web = [t for t in self.tools if t not in ("crawl", "pages", "html") and t not in code]

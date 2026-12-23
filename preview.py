@@ -22,6 +22,7 @@ import tarfile
 import tempfile
 import threading
 import time
+import uuid
 from pathlib import Path
 from typing import Any, Callable
 
@@ -124,9 +125,10 @@ def boot_docker() -> None:
     else:
         raise PreviewError("Start Docker on this computer, then try again.")
     env = {**os.environ, "PATH": os.environ.get("PATH", "") + os.pathsep + "/usr/local/bin" + os.pathsep + "/opt/homebrew/bin"}
-    subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
+    p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
     for _ in range(90):
-        if docker_status(fresh=True) == "ready":
+        # colima answers, and then starts Docker once more: it is only ready when its own command has ended
+        if docker_status(fresh=True) == "ready" and (argv[0] != colima or p.poll() is not None):
             return
         time.sleep(2)
     raise PreviewError("Docker did not start. Open it yourself, then try again.")
@@ -329,7 +331,7 @@ class Previews:
             port = int(plan["port"])
             if not docker("images", "-q", HELPER).strip():
                 fetch("pull", "-q", HELPER, timeout=900)
-            image = self._image(gen, plan)
+            image = self._image(plan, lambda text: self._set(gen, step=text))
             services = [x for x in SERVICES if x in plan.get("services", [])]
             for x in services:
                 if not docker("images", "-q", SERVICES[x]["image"]).strip():
@@ -338,8 +340,7 @@ class Previews:
                     fetch("pull", "-q", SERVICES[x]["image"], timeout=900)
             auto, _ = finder.settings(plan, self._name(pid))
             env = {**auto, **{str(k): str(v) for k, v in (plan.get("env") or {}).items()}, **env}
-            if NETWORK not in docker("network", "ls", "--format", "{{.Name}}").split():
-                docker("network", "create", "--label", f"{LABEL}=network", "-o", "com.docker.network.bridge.enable_icc=false", NETWORK, check=False)
+            self._network()
             if not self._set(gen, step="Copying the project", name=name):
                 return
             # The container waits for /tmp/.go: first its way to this computer is closed and the files are copied in.
@@ -355,8 +356,7 @@ class Previews:
                        # the names a compose file usually gives its databases lead to the ones started here
                        *(a for h in ("db", "database", *SERVICES, "postgresql", "mariadb", "mongodb", "cache") for a in ("--add-host", f"{h}:127.0.0.1")), "-p", f"127.0.0.1::{port}",
                        "--entrypoint", "sh", image, "-c", wait, "sh", "/app" if plan["dir"] == "." else f"/app/{plan['dir']}", str(plan["command"]), timeout=120)
-            block = " && ".join(f"ip route add blackhole {n}" for n in PRIVATE)
-            docker("run", "--rm", "--network", f"container:{name}", "--user", "0", "--cap-drop", "ALL", "--cap-add", "NET_ADMIN", "--label", f"{LABEL}={self.instance}", "--entrypoint", "sh", HELPER, "-c", block)
+            self._close_in(name)
             for x in services:
                 if not self._set(gen, step=f"Starting {SERVICES[x]['label']}"):
                     raise PreviewError("stopped")
@@ -429,7 +429,17 @@ class Previews:
         docker("volume", "create", "--label", f"{LABEL}.project={self._name(pid)}", name)
         return name
 
-    def _image(self, gen: int, plan: dict) -> str:
+    @staticmethod
+    def _network() -> None:
+        if NETWORK not in docker("network", "ls", "--format", "{{.Name}}").split():
+            docker("network", "create", "--label", f"{LABEL}=network", "-o", "com.docker.network.bridge.enable_icc=false", NETWORK, check=False)
+
+    def _close_in(self, name: str) -> None:
+        """This container reaches the internet, but not this computer or the network it is in."""
+        block = " && ".join(f"ip route add blackhole {n}" for n in PRIVATE)
+        docker("run", "--rm", "--network", f"container:{name}", "--user", "0", "--cap-drop", "ALL", "--cap-add", "NET_ADMIN", "--label", f"{LABEL}={self.instance}", "--entrypoint", "sh", HELPER, "-c", block)
+
+    def _image(self, plan: dict, tell: Callable[[str], bool]) -> str:
         """The language's official image plus the system packages this project needs. Built once, then reused."""
         kind = KINDS[plan["kind"]]
         base = kind["image"].format(v=plan.get("version") or kind["version"])
@@ -445,7 +455,7 @@ class Previews:
         recipe = "\n".join(lines) + "\n"
         tag = "ai-code-fix-env:" + hashlib.sha256(recipe.encode()).hexdigest()[:16]
         if not docker("images", "-q", tag).strip():
-            if not self._set(gen, step=f"Installing {kind['label']} {plan.get('version') or ''} and system packages. This can take a few minutes the first time.".replace("  ", " ")):
+            if not tell(f"Installing {kind['label']} {plan.get('version') or ''} and system packages. This can take a few minutes the first time.".replace("  ", " ")):
                 raise PreviewError("stopped")
             try:  # no project files are part of this
                 fetch("build", "-q", "--label", f"{LABEL}=image", "-t", tag, "-", stdin=recipe.encode(), timeout=1500)
@@ -491,6 +501,106 @@ class Previews:
                 time.sleep(0.5)
         if want:
             raise PreviewError("The database did not start in time.")
+
+    # ---- making the finished version of a project
+    def build(self, pid: str, root: Path, plan: dict, install: str, command: str, outs: list[str], env: dict[str, str], settings: list[str], to: Path, tell: Callable[[str], None], cancel: threading.Event) -> str:
+        """Run the project's own build in a container of its own and copy the folders it made into `to`. Returns what the build said.
+        The project's settings files go in after its packages were installed, so that the packages' install scripts never see them."""
+        check_plan({**plan, "command": command or "x"})
+
+        def step(text: str) -> bool:
+            if cancel.is_set():
+                raise PreviewError("Stopped.")
+            tell(text)
+            return True
+
+        if docker_status(fresh=True) == "stopped":
+            step("Starting Docker")
+            boot_docker()
+        if docker_status(fresh=True) != "ready":
+            raise PreviewError("Docker is needed to build this project, and it is not running.")
+        if not docker("images", "-q", HELPER).strip():
+            fetch("pull", "-q", HELPER, timeout=900)
+        image, name, work = self._image(plan, step), f"acf-build-{self.instance}-{uuid.uuid4().hex[:8]}", "/app" if plan["dir"] == "." else f"/app/{plan['dir']}"
+        hide = [v for v in env.values() if len(v) >= 6]
+        said = ""
+        self._network()
+        step("Copying the project")
+        try:
+            docker("run", "-d", "--name", name, "--label", f"{LABEL}={self.instance}", "--network", NETWORK, "--dns", "1.1.1.1", "--dns", "8.8.8.8", "--init", "--user", "1000:1000", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+                   "--memory", "4g", "--memory-swap", "4g", "--cpus", "2", "--pids-limit", "1024", "-v", self._volume(pid, "cache") + ":/cache", "--entrypoint", "sleep", image, "7200", timeout=120)
+            self._close_in(name)
+            with tempfile.TemporaryFile() as f:
+                self._pack(root, f)
+                f.seek(0)
+                docker("cp", "-", f"{name}:/", stdin=f, timeout=600)
+            base = {"HOME": "/tmp", "npm_config_cache": "/cache/npm", "npm_config_update_notifier": "false", "COMPOSER_HOME": "/cache/composer", "COREPACK_ENABLE_DOWNLOAD_PROMPT": "0", "NEXT_TELEMETRY_DISABLED": "1", "CI": ""}
+            for text, cmd, extra in (("Installing the project's packages", install, {}), ("Building the project", command, env)):
+                if not cmd.strip():
+                    continue
+                step(text)
+                if cmd is command:
+                    for rel in settings:
+                        self._copy_one(name, root, rel)
+                code, out = self._exec(name, work, cmd, {**base, **extra}, cancel)
+                for v in hide:
+                    out = out.replace(v, "***")
+                said = self.clean(out[-12000:], 12000)
+                if code:
+                    e = PreviewError(f"{text} did not work.")
+                    e.log = said  # type: ignore[attr-defined]
+                    raise e
+            step("Taking the finished files")
+            for out in outs:
+                if not self._take(name, f"{work}/{out}", to / out):
+                    e = PreviewError(f"The build finished, but it made no folder called {out}.")
+                    e.log = said  # type: ignore[attr-defined]
+                    raise e
+            return said
+        finally:
+            with contextlib.suppress(PreviewError):
+                docker("rm", "-f", "-v", name, check=False)
+
+    @staticmethod
+    def _exec(name: str, work: str, cmd: str, env: dict[str, str], cancel: threading.Event, seconds: int = 1800) -> tuple[int, str]:
+        with tempfile.TemporaryDirectory(prefix="acf-env-") as tmp, tempfile.TemporaryFile() as out:
+            envf = Path(tmp) / "env"
+            envf.touch(mode=0o600)
+            envf.write_text("".join(f"{k}={v}\n" for k, v in env.items()), encoding="utf-8")
+            p = subprocess.Popen([*(docker_cmd() or ["docker"]), "exec", "-w", work, "--env-file", str(envf), name, "sh", "-c", cmd], stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT)
+            end = time.time() + seconds
+            while p.poll() is None:
+                if cancel.is_set() or time.time() > end:
+                    p.kill()
+                    p.wait()
+                    raise PreviewError("Stopped." if cancel.is_set() else f"The build took longer than {seconds // 60} minutes.")
+                time.sleep(0.2)
+            out.seek(0, 2)
+            out.seek(max(0, out.tell() - 60_000))
+            return p.returncode, re.sub(r"\x1b\[[0-9;?]*[A-Za-z]|\r", "", out.read().decode("utf-8", "replace"))
+
+    @staticmethod
+    def _take(name: str, folder: str, to: Path) -> bool:
+        """Copy a folder out of the container. Only plain files, and only to where they belong."""
+        with tempfile.TemporaryFile() as f:
+            r = subprocess.run([*(docker_cmd() or ["docker"]), "cp", f"{name}:{folder}", "-"], stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.DEVNULL, timeout=900)
+            if r.returncode:
+                return False
+            f.seek(0)
+            total = 0
+            with tarfile.open(fileobj=f) as tar:
+                for m in tar:
+                    parts = m.name.split("/")[1:]
+                    if not m.isfile() or not parts or any(p in ("", ".", "..") or "\\" in p or "\0" in p for p in parts):
+                        continue
+                    total += m.size
+                    if total > 2 * 1024**3:
+                        raise PreviewError("The build made more than 2 GB of files.")
+                    t = to.joinpath(*parts)
+                    t.parent.mkdir(parents=True, exist_ok=True)
+                    with t.open("wb") as o:
+                        shutil.copyfileobj(tar.extractfile(m), o)
+        return to.is_dir()
 
     # ---- files
     def _allowed(self, rel: str) -> bool:

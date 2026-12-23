@@ -8,6 +8,7 @@ __pycache__/
 data.db
 data.db-journal
 workspaces/
+backups/
 known_hosts
 logs/
 bin/

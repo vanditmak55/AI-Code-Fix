@@ -1,4 +1,4 @@
-# Security rules written for AI Code Fix (same licence as this repository). They run with Semgrep's open source engine.
+# Security rules written for Code Analyzer and Helper (CAH) (same licence as this repository). They run with Semgrep's open source engine.
 rules:
   - id: js-sql-injection
     languages: [javascript, typescript]

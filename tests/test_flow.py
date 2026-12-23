@@ -115,7 +115,7 @@ def test_every_ai_is_told_the_flow_and_the_full_check_asks_for_suggestions(clien
     sp = server.system_prompt(pid, with_state=True)
     for word in ("CHECK", "SUGGEST", "APPROVE", "TEST", "DEPLOY", "save_report", "get_test_results"):
         assert word in sp, word
-    for word in ("save_report", "suggestion", "needs_owner", "then press Check my changes, then Deploy", "at most 15"):
+    for word in ("save_report", "suggestion", "needs_owner", "Then press Check it still works, and then Put it live", "at most 15"):
         assert word in server.FULL_CHECK, word
 
     from mcp import ClientSession
@@ -222,14 +222,14 @@ def test_the_test_endpoints_have_the_same_guard_and_handle_unknown_projects(clie
 # ------------------------------------------------------------------ the skill and the docs stay in step with the server
 def test_the_skill_file_and_readme_match_the_server():
     root = Path(server.__file__).parent
-    skill = (root / "skills" / "ai-code-fix" / "SKILL.md").read_text(encoding="utf-8")
+    skill = (root / "skills" / "cah" / "SKILL.md").read_text(encoding="utf-8")
     readme = (root / "README.md").read_text(encoding="utf-8")
-    assert server.FLOW in skill and server.FULL_CHECK in skill, "regenerate skills/ai-code-fix/SKILL.md: the flow or the check changed"
+    assert server.FLOW in skill and server.FULL_CHECK in skill, "regenerate skills/cah/SKILL.md: the flow or the check changed"
     for tool in server.TOOL_NAMES:
         assert tool in skill, tool
     for area in server.AREAS:
         assert area in skill
-    assert skill.startswith("---\nname: ai-code-fix\n")
+    assert skill.startswith("---\nname: cah\n")
     for word in ("Check", "Test", "Deploy", "full_check", "Codex", "Gemini"):
         assert word in readme, word
 

@@ -63,6 +63,17 @@ def _files(root: Path, deep: int = 6, most: int = 6000):
 
 
 # ---------------------------------------------------------------- the language and how it starts
+def _manager(d: Path) -> tuple[str, str, str]:
+    """What runs it, how its packages are installed, and how one of its scripts is started."""
+    if (d / "bun.lockb").is_file() or (d / "bun.lock").is_file():
+        return "bun", "bun install", "bun run"
+    if (d / "pnpm-lock.yaml").is_file():
+        return "node", "npx -y pnpm@9 install", "npx -y pnpm@9 run"
+    if (d / "yarn.lock").is_file():
+        return "node", "yarn install", "yarn"
+    return "node", ("npm ci || npm install" if (d / "package-lock.json").is_file() else "npm install") + " || npm install --legacy-peer-deps", "npm run"
+
+
 def _node(d: Path) -> dict | None:
     try:
         pkg = json.loads(text(d / "package.json"))
@@ -82,16 +93,8 @@ def _node(d: Path) -> dict | None:
         hot, extra = True, f"--host 0.0.0.0 --port {PORT}"
     elif "react-scripts" in line:
         hot = True
-    if (d / "bun.lockb").is_file() or (d / "bun.lock").is_file():
-        kind, inst, run = "bun", "bun install", f"bun run {name} {extra}" if name else f"bun {main}"
-    elif (d / "pnpm-lock.yaml").is_file():
-        kind, inst, run = "node", "npx -y pnpm@9 install", f"npx -y pnpm@9 run {name} {extra}"
-    elif (d / "yarn.lock").is_file():
-        kind, inst, run = "node", "yarn install", f"yarn {name} {extra}"
-    else:
-        kind, inst, run = "node", ("npm ci || npm install" if (d / "package-lock.json").is_file() else "npm install") + " || npm install --legacy-peer-deps", f"npm run {name}" + (f" -- {extra}" if extra else "")
-    if not name:
-        run = f"node {main}" if kind == "node" else run
+    kind, inst, start = _manager(d)
+    run = f"{start} {name}" + (f"{' --' if start == 'npm run' else ''} {extra}" if extra else "") if name else f"{'bun' if kind == 'bun' else 'node'} {main}"
     prep = ""
     if (d / "prisma" / "schema.prisma").is_file():
         prep = "npx prisma generate && (npx prisma migrate deploy || npx prisma db push --accept-data-loss); " if list((d / "prisma").glob("migrations/*/")) else "npx prisma generate && npx prisma db push --accept-data-loss; "
@@ -377,3 +380,195 @@ def detect(root: Path) -> dict | None:
                 plan["parts"] = parts[:5]
                 return plan
     return None
+
+
+# ---------------------------------------------------------------- the finished version, for a web server
+PUBLIC_NAME = re.compile(r"^(VITE_|VUE_APP_|REACT_APP_|NEXT_PUBLIC_|NUXT_PUBLIC_|PUBLIC_|GATSBY_)\w+$")  # these end up in the pages, so they are no secrets
+SETTINGS_FILE = re.compile(r"^\.env(\.(?!example$|sample$|dist$|template$)[\w.-]+)?$")
+
+
+def build(root: Path, where: str = ".") -> dict:
+    """What has to go to the web server: the project's files as they are, or what its build makes. `why` says it in words."""
+    d = root if where == "." else root / where
+    asis: dict[str, Any] = {"mode": "files", "install": "", "command": "", "out": "", "scripts": [], "why": ""}
+    try:
+        pkg = json.loads(text(d / "package.json") or "{}")
+        scripts = {k: v for k, v in (pkg.get("scripts") or {}).items() if isinstance(v, str) and re.fullmatch(r"[\w:.-]+", k)}
+        deps = {**(pkg.get("dependencies") or {}), **(pkg.get("devDependencies") or {})}
+    except (ValueError, AttributeError):
+        return asis
+    php = (d / "composer.json").is_file() or (d / "index.php").is_file() or (d / "artisan").is_file()
+    line = scripts.get("build", "")
+    names = [k for k in scripts if re.match(r"(build|generate)\b", k) and not re.search(r":(sw|css|types?|lib|watch|dev|storybook|docs|server|ssr)$", k)]
+    if not names:
+        return asis
+    _, inst, start = _manager(d)
+    conf = "\n".join(text(p, 60_000) for p in sorted(d.glob("*.config.*"))[:12]) + text(d / ".eleventy.js", 60_000)
+
+    def out_dir(pattern: str, default: str) -> str:
+        m = re.search(pattern, conf)
+        v = m[1].removeprefix("./").strip("/") if m else ""
+        return v if v and re.fullmatch(r"[\w./-]+", v) and ".." not in v else default
+
+    def made(out: str, script: str = "build") -> dict:
+        script = script if script in scripts else names[0]
+        old = re.match(r"\D*(\d+)", str(deps.get("@vue/cli-service") or deps.get("react-scripts") or deps.get("webpack") or ""))
+        legacy = old and int(old[1]) <= 4
+        return {"mode": "build", "install": inst, "command": f"{'NODE_OPTIONS=--openssl-legacy-provider ' if legacy else ''}{start} {script}", "out": out, "scripts": [f"{start} {n}" for n in names], "why": ""}
+
+    if php:
+        out = "public/build" if "laravel-vite-plugin" in deps else ""
+        return {**asis, "scripts": [f"{start} {n}" for n in names], "why": "This project also has a build step. If the server does not run it itself, choose to build before uploading.", "hint": {"mode": "both", "install": inst, "command": f"{start} {names[0]}", "out": out}} if out else asis
+    server = "This project runs as a program on the server ({})."
+    if "next" in deps:
+        return made(out_dir(r"distDir\s*:\s*['\"]([^'\"]+)", "out")) if re.search(r"output\s*:\s*['\"]export['\"]", conf) else {**asis, "why": server.format("Next.js")}
+    if "nuxt" in deps or "nuxt3" in deps:
+        return made(".output/public" if re.match(r"\D*[3-9]", str(deps.get("nuxt") or "3")) else "dist", "generate") if re.search(r"nuxi? generate", " ".join(scripts.values())) and re.search(r"ssr\s*:\s*false|target\s*:\s*['\"]static", conf) else {**asis, "why": server.format("Nuxt")}
+    if "@sveltejs/kit" in deps:
+        return made(out_dir(r"pages\s*:\s*['\"]([^'\"]+)", "build")) if "@sveltejs/adapter-static" in deps else {**asis, "why": server.format("SvelteKit")}
+    if "astro" in deps:
+        return {**asis, "why": server.format("Astro")} if re.search(r"output\s*:\s*['\"]server['\"]", conf) else made(out_dir(r"outDir\s*:\s*['\"]([^'\"]+)", "dist"))
+    if "@vue/cli-service" in deps:
+        return made(out_dir(r"outputDir\s*:\s*['\"]([^'\"]+)", "dist"))
+    if "react-scripts" in deps:
+        return made("build")
+    if "gatsby" in deps:
+        return made("public")
+    if "@angular/core" in deps:
+        return made("dist")
+    if "@11ty/eleventy" in deps:
+        return made(out_dir(r"output\s*:\s*['\"]([^'\"]+)", "_site"))
+    if re.search(r"\bvite\b", line) and (d / "index.html").is_file() or "html-webpack-plugin" in deps or re.search(r"\bparcel\b", line):
+        if re.search(r"\b(node|nodemon|tsx|pm2)\b", scripts.get("start", "")):
+            return {**made(out_dir(r"outDir\s*:\s*['\"]([^'\"]+)", "dist")), "mode": "files", "why": server.format("Node")}
+        return made(out_dir(r"outDir\s*:\s*['\"]([^'\"]+)", "dist"))
+    return {**asis, "scripts": [f"{start} {n}" for n in names], "why": "This project has a build step. If the server does not run it itself, choose to build before uploading."}
+
+
+def build_settings(root: Path, where: str, command: str) -> tuple[list[str], set[str], set[str]]:
+    """The settings files a build reads, the names they set, and the public names the code asks for."""
+    d = root if where == "." else root / where
+    try:
+        scripts = json.loads(text(d / "package.json") or "{}").get("scripts") or {}
+    except (ValueError, AttributeError):
+        scripts = {}
+    lines, todo = command, [command]
+    for _ in range(4):  # a script may start another one
+        todo = [str(scripts.get(n, "")) for t in todo for n in re.findall(r"(?:npm run|yarn|bun run|pnpm(?:@\d+)? run|run-[sp])\s+([\w:.-]+)", t)]
+        lines += "\n" + "\n".join(todo)
+    m = re.search(r"--(?:mode|configuration)[ =]([\w-]+)", lines)
+    mode = m[1] if m else "production"
+    files, has = [], set()
+    for folder in dict.fromkeys((root, d)):
+        for n in (".env", ".env.local", f".env.{mode}", f".env.{mode}.local"):
+            p = folder / n
+            if p.is_file() and not p.is_symlink():
+                files.append(p.relative_to(root).as_posix())
+                has |= set(re.findall(r"^\s*(?:export\s+)?(\w+)\s*=\s*\S", text(p), re.M))
+    conf = "\n".join(text(p, 60_000) for p in sorted(d.glob("*.config.*"))[:12])
+    has |= set(re.findall(r"process\.env\.(\w+)\s*=[^=]", conf)) | set(re.findall(r"(?:^|\s)([A-Z][A-Z0-9_]+)=\S", lines))
+    asks: set[str] = set()
+    for p in _files(d):
+        if p.suffix in (".js", ".ts", ".mjs", ".tsx", ".jsx", ".vue", ".svelte", ".astro", ".html") and ".config." not in p.name and p.stat().st_size < 400_000:
+            # one with a value to fall back on works without being set
+            asks |= {n for pair in re.findall(r"(?:process\.env|import\.meta\.env)\.(\w+)\b(?!\s*(?:\|\||\?\?))|%(\w+)%", text(p)) for n in pair if PUBLIC_NAME.fullmatch(n)}
+    named = set(_example_env(d, root))
+    return files, has, (asks & named if named else asks)
+
+
+# ---------------------------------------------------------------- the part that runs on a server
+SERVERS = (("@nestjs/core", "NestJS"), ("next", "Next.js"), ("nuxt", "Nuxt"), ("nuxt3", "Nuxt"), ("@strapi/strapi", "Strapi"), ("@adonisjs/core", "AdonisJS"), ("@sveltejs/kit", "SvelteKit"), ("fastify", "Fastify"),
+           ("koa", "Koa"), ("@hapi/hapi", "hapi"), ("hono", "Hono"), ("express", "Express"), ("@apollo/server", "Apollo"), ("apollo-server", "Apollo"), ("socket.io", "Socket.IO"))
+OFTEN_FRONT = ("frontend", "client", "web", "site", "website")
+
+
+def _pkg(d: Path) -> tuple[dict, dict]:
+    try:
+        pkg = json.loads(text(d / "package.json") or "{}")
+        return ({k: v for k, v in (pkg.get("scripts") or {}).items() if isinstance(v, str)}, {**(pkg.get("dependencies") or {}), **(pkg.get("devDependencies") or {})})
+    except (ValueError, AttributeError):
+        return {}, {}
+
+
+def backend(root: Path, at: str = ".") -> dict | None:
+    """What a program on a server needs after its files have changed, or None when there is no such program.
+    `{py}` in a command stands for the Python that belongs to it on that server."""
+    d = root if at == "." else root / at
+    base: dict[str, Any] = {"kind": "", "name": "", "program": True, "install": "", "locks": [], "made": "", "build": [], "db": "", "migrations": "", "note": ""}
+    scripts, deps = _pkg(d)
+    if (d / "bun.lockb").is_file() or (d / "bun.lock").is_file():
+        inst, run, prod = "bun install --frozen-lockfile", "bun run", " --production"
+    elif (d / "pnpm-lock.yaml").is_file():
+        inst, run, prod = "pnpm install --frozen-lockfile", "pnpm run", " --prod"
+    elif (d / "yarn.lock").is_file():
+        inst, run, prod = "yarn install --frozen-lockfile", "yarn", " --production"
+    else:
+        inst, run, prod = "npm ci" if (d / "package-lock.json").is_file() else "npm install", "npm run", " --omit=dev"
+    locks = ["package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lock", "bun.lockb"]
+
+    if (d / "artisan").is_file():
+        todo = [f"{inst} && {run} build"] if "build" in scripts and not (d / "public" / "build").is_dir() else []
+        todo += ["php artisan optimize:clear"] + (["php artisan queue:restart"] if (d / "app" / "Jobs").is_dir() else [])
+        return {**base, "kind": "php", "name": "Laravel", "program": False, "install": "" if (d / "vendor").is_dir() else "composer install --no-dev --optimize-autoloader --no-interaction",
+                "locks": ["composer.json", "composer.lock"], "made": "vendor", "build": todo, "db": "php artisan migrate --force", "migrations": "database/migrations/"}
+
+    name = next((n for k, n in SERVERS if k in deps), "")
+    start = scripts.get("start", "")
+    main = any(re.search(r"\.listen\(", text(d / f)) for f in ("server.js", "index.js", "app.js", "src/index.js")) if (d / "package.json").is_file() else False
+    if (name or main or re.search(r"\b(node|nodemon|tsx|ts-node|pm2)\b", start)) and build(root, at)["mode"] != "build":
+        needs = "build" in scripts and (name in ("NestJS", "Next.js", "Nuxt", "Strapi", "AdonisJS", "SvelteKit") or bool(re.search(r"\b(dist|build|out|lib)/", start)))
+        prisma = (d / "prisma" / "schema.prisma").is_file()
+        db, where = "", ""
+        if prisma:
+            db, where = "npx prisma migrate deploy", "prisma/migrations/"
+        elif "sequelize-cli" in deps:
+            db, where = "npx sequelize-cli db:migrate", "migrations/"
+        elif "knex" in deps and any(d.glob("knexfile.*")):
+            db, where = "npx knex migrate:latest", "migrations/"
+        full = needs or prisma or bool(db)  # their tools are usually listed as development packages
+        return {**base, "kind": "node", "name": name or "Node", "install": "" if (d / "node_modules").is_dir() else inst + ("" if full else prod), "locks": locks, "made": "node_modules",
+                "build": (["npx prisma generate"] if prisma else []) + ([f"{run} build"] if needs else []), "db": db, "migrations": where}
+
+    py = _python(d)
+    if not py and re.search(r"^[\s\"']*(starlette|uvicorn|gunicorn|hypercorn|daphne|waitress|aiohttp|tornado|sanic|bottle|falcon|quart|litestar|flask|fastapi|django|mcp)\b", text(d / "requirements.txt") + "\n" + text(d / "pyproject.toml") + "\n" + text(d / "Pipfile"), re.M | re.I):
+        py = {"command": ""}  # how it is started cannot be told, but it is a program that serves something
+    if py:
+        how = next(((c, f) for f, c in (("requirements.txt", "{py} -m pip install -r requirements.txt"), ("uv.lock", "uv sync --frozen"), ("poetry.lock", "poetry install --no-root"), ("Pipfile.lock", "pipenv install --deploy"), ("pyproject.toml", "{py} -m pip install .")) if (d / f).is_file()), ("", ""))
+        out = {**base, "kind": "python", "install": how[0], "locks": [how[1]] if how[1] else [], "made": ""}
+        if (d / "manage.py").is_file():
+            static = any("STATIC_ROOT" in text(p) for p in _files(d, deep=3) if p.name.startswith(("settings", "base", "prod")) and p.suffix == ".py" or p.parent.name == "settings")
+            return {**out, "name": "Django", "build": ["{py} manage.py collectstatic --noinput"] if static else [], "db": "{py} manage.py migrate --noinput", "migrations": "/migrations/"}
+        name = "FastAPI" if "uvicorn " in py["command"] else "Flask" if "flask --app" in py["command"] else "Python"
+        return {**out, "name": name, **({"db": "{py} -m alembic upgrade head", "migrations": "versions/"} if (d / "alembic.ini").is_file() else {})}
+
+    if (d / "composer.json").is_file() and _php(d):
+        return {**base, "kind": "php", "name": "PHP", "program": False, "install": "" if (d / "vendor").is_dir() else "composer install --no-dev --optimize-autoloader --no-interaction", "locks": ["composer.json", "composer.lock"], "made": "vendor"}
+    other = _others(d)
+    if other and "jekyll" not in other["command"]:
+        if other["kind"] == "ruby":
+            rails = "rails" in other["command"]
+            return {**base, "kind": "ruby", "name": "Rails" if rails else "Ruby", "install": "bundle install", "locks": ["Gemfile", "Gemfile.lock"], "build": ["RAILS_ENV=production bundle exec rails assets:precompile"] if rails and (d / "app" / "assets").is_dir() else [],
+                    "db": "RAILS_ENV=production bundle exec rails db:migrate" if rails else "", "migrations": "db/migrate/"}
+        label = KINDS[other["kind"]]["label"]
+        return {**base, "kind": other["kind"], "name": label, "note": f"A {label} program has to be compiled after its code changes. How this one is compiled on your server cannot be seen from the files, so enter the command."}
+    return None
+
+
+def sides(root: Path) -> dict | None:
+    """A website and a separate program in one project: the folder of each. None when there is only one of them."""
+    dirs = ["."]
+    with contextlib.suppress(OSError):
+        dirs += [p.name for p in sorted(root.iterdir()) if p.is_dir() and not p.is_symlink() and p.name not in SKIP and re.fullmatch(r"[\w-][\w.-]*", p.name) and p.name not in ("tests", "test", "docs", "examples", "vendor")][:40]
+    front, back = [], []
+    for at in dirs:
+        d = root / at
+        b = backend(root, at)
+        # plain PHP beside a page is one website, not two parts
+        if b and (b["kind"] != "php" or (d / "composer.json").is_file() and at != "." or (d / "artisan").is_file()) and b["name"] not in ("Next.js", "Nuxt", "SvelteKit"):
+            back.append(at)
+        elif b and b["name"] in ("Next.js", "Nuxt", "SvelteKit") or build(root, at)["mode"] == "build" or (d / "index.html").is_file() and (at == "." or at in OFTEN_FRONT):
+            front.append(at)
+    if not front or not back:
+        return None
+    first = lambda l, names: min(l, key=lambda a: (names.index(a) if a in names else 9, l.index(a)))  # noqa: E731
+    return {"front": first(front, OFTEN_FRONT), "back": first(back, ("backend", "server", "api"))}

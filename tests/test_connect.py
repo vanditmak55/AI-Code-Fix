@@ -56,7 +56,7 @@ def test_flags_narrow_the_check(client, project):
     pid = project["id"]
     assert server.check_message(pid, None) == (server.FULL_CHECK, server.FULL_CHECK_LABEL, True)
     text, label, fixes = server.check_message(pid, {"areas": ["bugs", "security"], "fixes": False, "important_only": True, "folder": "src/"})
-    assert label == "Check: security and bugs; only in src, important issues only, report only." and not fixes
+    assert label == "Look closely at: Safety and Works properly; only in src, important issues only, report only." and not fixes
     assert text.startswith(server.FULL_CHECK) and "only these areas: security, bugs." in text and '"src"' in text
     for bad in ({"areas": []}, {"areas": ["nope"]}, {"folder": "../.."}, {"folder": "app.js"}):
         assert client.post(f"/api/projects/{pid}/chat", {"preset": "full_check", "options": bad}).status_code == 400, bad
@@ -77,7 +77,7 @@ def test_report_only_really_blocks_fixes_and_only_during_that_run(client, projec
     monkeypatch.setattr(server, "chat_events", engine)
     client.post("/api/ai", {"api_key": "test-key"})
     _, ev = client.stream(f"/api/projects/{pid}/chat", {"preset": "full_check", "options": {"fixes": False}})
-    assert [e["type"] for e in ev if e["type"] != "step"] == ["start", "scan", "reply", "issues", "done"] and ev[0]["text"] == "Full check; report only." and seen
+    assert [e["type"] for e in ev if e["type"] != "step"] == ["start", "scan", "reply", "issues", "done"] and ev[0]["text"] == "Look at my whole project closely; report only." and seen
     assert json.loads(propose())["status"] == "pending"
 
 
@@ -98,9 +98,9 @@ def test_the_plugin_is_added_with_the_programs_own_commands(client, env, tmp_pat
     assert client.post("/api/connect/claude").status_code == 200 and client.post("/api/connect/codex").status_code == 200
     root = server.CFG["data"] / "connect"
     url = f"http://127.0.0.1:{server.CFG['mcp_port']}/mcp"
-    assert calls(tmp_path) == [["plugin", "marketplace", "add", str(root)], ["plugin", "install", "ai-code-fix@ai-code-fix"], ["mcp", "add", "ai-code-fix", "--url", url]]
-    assert json.loads((root / "plugin/.mcp.json").read_text())["mcpServers"]["ai-code-fix"]["url"] == url
-    assert (root / "plugin/skills/ai-code-fix/SKILL.md").read_text(encoding="utf-8") == server.skill_text()
+    assert calls(tmp_path) == [["plugin", "marketplace", "add", str(root)], ["plugin", "install", "cah@cah"], ["mcp", "add", "cah", "--url", url]]
+    assert json.loads((root / "plugin/.mcp.json").read_text())["mcpServers"]["cah"]["url"] == url
+    assert (root / "plugin/skills/cah/SKILL.md").read_text(encoding="utf-8") == server.skill_text()
     monkeypatch.setenv("ACF_CLAUDE_BIN", fake(tmp_path, "sys.exit('no such marketplace')"))
     r = client.post("/api/connect/claude")
     assert r.status_code == 400 and "no such marketplace" in r.json()["error"]
@@ -108,7 +108,7 @@ def test_the_plugin_is_added_with_the_programs_own_commands(client, env, tmp_pat
 
 def test_the_skill_can_be_downloaded(client, env):
     z = zipfile.ZipFile(io.BytesIO(client.get("/api/connect/skill.zip").content))
-    assert z.namelist() == ["ai-code-fix/SKILL.md"]
+    assert z.namelist() == ["cah/SKILL.md"]
 
 
 def test_a_public_address_starts_and_stops(client, env, tmp_path, monkeypatch):

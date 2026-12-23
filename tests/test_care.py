@@ -435,7 +435,7 @@ def test_a_scheduled_check_tells_only_what_is_new(client, pid, monkeypatch):
         run_schedule(pid, "security")
         time.sleep(1.05)  # their keys hold the second
     a = client.get(f"/api/projects/{pid}/care").json()["alerts"]
-    assert [x["title"] for x in a] == ["Security check: 1 new finding"], "the third run had a tool for the first time, so its findings are not called new"
+    assert [x["title"] for x in a] == ["Safety: 1 new thing to fix"], "the third run had a tool for the first time, so its findings are not called new"
     assert client.get("/api/state").json()["projects"][0]["alerts"] == 1
 
 
@@ -449,7 +449,7 @@ def test_a_scheduled_check_with_the_ai(client, pid, monkeypatch):
     assert A["title"] in seen[0] and "get_health" in seen[0]
     a = client.get(f"/api/projects/{pid}/care").json()["alerts"][0]
     assert "1 proposed change waits for you" in a["text"] and "return a - b" in (root(pid) / "app.js").read_text(), "without the person's choice nothing is changed"
-    assert client.get(f"/api/projects/{pid}/chat/history").json()["messages"][0]["content"] == "Scheduled Security check."
+    assert client.get(f"/api/projects/{pid}/chat/history").json()["messages"][0]["content"] == "Planned check: Safety."
     assert pid not in server._BUSY
 
 

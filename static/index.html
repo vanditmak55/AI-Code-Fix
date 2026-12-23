@@ -3,23 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AI Code Fix &amp; Deploy</title>
+<title>CAH: Code Analyzer and Helper</title>
+<link rel="icon" href="/brand/ark-mark.svg" type="image/svg+xml">
 <style>
-:root{color-scheme:light;--bg:#fff;--side:#f3f5f6;--raise:#fff;--soft:#eef1f3;--line:#dce1e5;--ink:#1a2126;--mute:#5b6871;--accent:#1f5fbf;--on:#fff;--add:#e3f4e8;--addink:#176134;--del:#fbe7e6;--delink:#9c2b25;--warn:#fdf2d9;--warnink:#7a5200;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#15191c;--side:#101315;--raise:#1c2226;--soft:#242b30;--line:#303940;--ink:#e6eaed;--mute:#98a5ae;--accent:#83b1f5;--on:#0d1b2e;--add:#173323;--addink:#8fd9a8;--del:#3c2020;--delink:#f3a7a1;--warn:#382d14;--warnink:#ecc877}}
-:root[data-theme=dark]{color-scheme:dark;--bg:#15191c;--side:#101315;--raise:#1c2226;--soft:#242b30;--line:#303940;--ink:#e6eaed;--mute:#98a5ae;--accent:#83b1f5;--on:#0d1b2e;--add:#173323;--addink:#8fd9a8;--del:#3c2020;--delink:#f3a7a1;--warn:#382d14;--warnink:#ecc877}
+/* Look taken from ARK TMS ("calm workspace"): warm paper, thin lines, one ARK blue, IBM Plex. Its faint grey and its white on light blue are replaced by steps that can be read. */
+@font-face{font-family:"IBM Plex Sans";src:url(/brand/plex-sans.woff2) format("woff2");font-weight:400 700;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2BB-2BC,U+2C6,U+2DA,U+2DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
+@font-face{font-family:"IBM Plex Sans";src:url(/brand/plex-sans-ext.woff2) format("woff2");font-weight:400 700;font-display:swap;unicode-range:U+100-130,U+132-151,U+154-2BA,U+1E00-1EFF,U+20A0-20AB,U+20AD-20C0}
+@font-face{font-family:"IBM Plex Mono";src:url(/brand/plex-mono.woff2) format("woff2");font-weight:400;font-display:swap}
+:root{color-scheme:light;--bg:#f7f6f2;--side:#f1efe9;--raise:#fff;--raise2:#f6f5f1;--soft:#ecebe5;--line:#e5e2da;--line2:#d3cfc5;--ink:#1d1c1a;--mute:#67635b;--accent:#1d68b5;--fill:#1d68b5;--fill2:#17569a;--on:#fff;--tint:#e7eef8;--tintink:#0f3f78;--add:#e6f3ec;--addink:#155c3d;--del:#fbeaec;--delink:#8f1f30;--warn:#fbf1dc;--warnink:#7d5205;--red:#c03448;--amber:#a26a07;--hover:#1d1c1a11;--lift:0 10px 30px -12px #1d1c1a2e,0 1px 3px #1d1c1a0f;--mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#141413;--side:#181817;--raise:#1c1c1b;--raise2:#222220;--soft:#2a2a28;--line:#2c2c2a;--line2:#3b3b38;--ink:#ecebe7;--mute:#a5a29b;--accent:#8ebdf0;--fill:#2f78c6;--fill2:#2a6db5;--on:#fff;--tint:#1c2938;--tintink:#dbe9f8;--add:#18332a;--addink:#8fdcb9;--del:#3a2024;--delink:#ffd5dc;--warn:#3a3019;--warnink:#e0b04f;--red:#ec7f8d;--amber:#e0b04f;--hover:#ffffff12;--lift:0 12px 32px -12px #0009}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#141413;--side:#181817;--raise:#1c1c1b;--raise2:#222220;--soft:#2a2a28;--line:#2c2c2a;--line2:#3b3b38;--ink:#ecebe7;--mute:#a5a29b;--accent:#8ebdf0;--fill:#2f78c6;--fill2:#2a6db5;--on:#fff;--tint:#1c2938;--tintink:#dbe9f8;--add:#18332a;--addink:#8fdcb9;--del:#3a2024;--delink:#ffd5dc;--warn:#3a3019;--warnink:#e0b04f;--red:#ec7f8d;--amber:#e0b04f;--hover:#ffffff12;--lift:0 12px 32px -12px #0009}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0}
-body{font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg)}
+body{font:14px/1.55 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:-.005em;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+::selection{background:color-mix(in srgb,var(--fill) 24%,transparent)}*{scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
 h1,h2,h3,p{margin:0}h1,h2,h3{font-size:14px;font-weight:600}
 button,input,select,textarea{font:inherit;color:inherit}
-button{min-height:32px;padding:4px 12px;border:1px solid var(--line);border-radius:7px;background:var(--raise);cursor:pointer;white-space:nowrap}
-button:hover{background:var(--soft)}
+button{min-height:32px;padding:4px 12px;border:1px solid var(--line);border-radius:8px;background:var(--raise);font-weight:500;cursor:pointer;white-space:nowrap}
+button:hover{background:var(--raise2);border-color:var(--line2)}
 button:disabled{opacity:.5;cursor:default}
-button.primary{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
-button.primary:hover{filter:brightness(1.08)}
-button.plain{border-color:transparent;background:none}button.plain:hover{background:var(--soft)}
+button.primary{background:var(--fill);border-color:var(--fill);color:var(--on);font-weight:600}
+button.primary:hover{background:var(--fill2);border-color:var(--fill2)}
+button.plain{border-color:transparent;background:none}button.plain:hover{background:var(--hover)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 code,.mono{font-family:var(--mono);font-size:12.5px}
 .grow{flex:1}.mute{color:var(--mute)}.small{font-size:12.5px}
@@ -29,18 +35,18 @@ code,.mono{font-family:var(--mono);font-size:12.5px}
 #app{display:grid;grid-template-columns:244px minmax(0,1fr);height:100dvh}
 #app.pane{grid-template-columns:244px minmax(0,1fr) minmax(380px,40%)}
 #side{background:var(--side);border-right:1px solid var(--line);padding:12px 8px;display:flex;flex-direction:column;gap:4px;min-height:0}
-#side .name{padding:4px 10px 10px;font-weight:650;font-size:15px}
+#side .name{display:flex;align-items:center;gap:10px;padding:4px 8px 12px;font-weight:600;font-size:15px}#side .name small{display:block;color:var(--mute);font-size:11.5px;font-weight:400;line-height:1.3}#side .name>span:last-child{line-height:1.25}.logo{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:#fff;border:1px solid var(--line)}.logo img{width:22px;height:21px;display:block}
 #side .list{flex:1;overflow:auto;padding:2px}
-#side h2{color:var(--mute);font-size:12.5px;font-weight:500;padding:14px 8px 4px}
+#side h2{color:var(--mute);font-size:12px;font-weight:600;padding:14px 8px 4px}
 .item{display:block;width:100%;text-align:left;border-color:transparent;background:none;padding:7px 10px;white-space:normal}
-.item[aria-current=true]{background:var(--soft)}
+.item:hover{background:var(--hover);border-color:transparent}.item[aria-current=true]{background:var(--raise);border-color:var(--line)}
 .item span{display:block}
 main{display:flex;flex-direction:column;min-width:0;min-height:0}
 #head{display:flex;align-items:center;gap:8px;padding:9px 16px;border-bottom:1px solid var(--line);min-height:51px}
 #head h1{flex-shrink:0;max-width:45%}
 #log{flex:1;overflow:auto;outline-offset:-3px}
 #thread{max-width:740px;margin:0 auto;padding:26px 20px;display:flex;flex-direction:column;gap:16px}
-.user{align-self:flex-end;max-width:85%;background:var(--soft);padding:9px 14px;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.user{align-self:flex-end;max-width:85%;background:var(--tint);color:var(--tintink);padding:9px 14px;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere}
 .ai{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.6;max-width:66ch}
 details.steps{color:var(--mute);font-size:13px}
 .steps summary{cursor:pointer;width:fit-content;padding:2px 0}
@@ -48,22 +54,22 @@ details.steps{color:var(--mute);font-size:13px}
 .steps li{padding:2px 0;overflow-wrap:anywhere}
 .fixline{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:9px 12px;white-space:normal}
 .fixline .cut{flex:1}.fixline .cut span{display:block}
-.empty{padding:9vh 0 0}.empty h2{font-size:21px;margin-bottom:6px}
+.empty{padding:9vh 0 0}.empty h2{font-size:26px;line-height:1.25;letter-spacing:-.02em;margin-bottom:6px}
 .starts{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-top:20px}.starts button{white-space:normal;text-align:left}
 #composer{padding:0 20px 18px}
-.box{max-width:740px;margin:auto;border:1px solid var(--line);background:var(--raise);border-radius:13px;padding:10px;box-shadow:0 2px 10px #0000000d}
-.box:focus-within{border-color:var(--accent)}
+.box{max-width:740px;margin:auto;border:1px solid var(--line);background:var(--raise);border-radius:12px;padding:10px}
+.box:focus-within{border-color:var(--fill);box-shadow:0 0 0 3px color-mix(in srgb,var(--fill) 16%,transparent)}
 #input{display:block;width:100%;border:0;outline:0;resize:none;background:none;padding:3px 5px 9px;max-height:180px}
 .chip{font-size:12.5px;color:var(--mute)}
-.badge{font-size:12px;padding:2px 8px;border-radius:5px;background:var(--soft);color:var(--mute);white-space:nowrap}
+.badge{font-size:12px;font-weight:600;padding:2px 8px;border-radius:6px;background:var(--soft);color:var(--mute);white-space:nowrap}
 .badge.pending,.badge.conflict{background:var(--warn);color:var(--warnink)}.badge.approved{background:var(--add);color:var(--addink)}.badge.rejected{background:var(--del);color:var(--delink)}
 #pane{border-left:1px solid var(--line);display:none;flex-direction:column;min-width:0;min-height:0}
 #app.pane #pane{display:flex}
 .tabs{display:flex;align-items:center;gap:2px;padding:9px 12px;border-bottom:1px solid var(--line);min-height:51px}
 .tabs [role=tab]{border-color:transparent;background:none;color:var(--mute)}
-.tabs [aria-selected=true]{background:var(--soft);color:var(--ink);font-weight:600}
+.tabs [role=tab]:hover{background:var(--hover);color:var(--ink)}.tabs [aria-selected=true],.tabs [aria-selected=true]:hover{background:var(--raise);border-color:var(--line);color:var(--ink);font-weight:600}
 .body{overflow:auto;flex:1;padding:16px}
-.fix{border:1px solid var(--line);border-radius:10px;margin-bottom:14px;overflow:hidden;scroll-margin:12px}
+.fix{background:var(--raise);border:1px solid var(--line);border-radius:10px;margin-bottom:14px;overflow:hidden;scroll-margin:12px}
 .fix>div{padding:11px 13px}.fix .top{display:flex;gap:10px;align-items:flex-start}.fix .top>div{flex:1;min-width:0}
 .fix .path{overflow-wrap:anywhere;color:var(--mute)}
 .fix .why{padding-top:0}
@@ -76,20 +82,25 @@ details.steps{color:var(--mute);font-size:13px}
 .code tr.del{background:var(--del)}.code tr.add{background:var(--add)}
 .file{display:block;width:100%;text-align:left;border-color:transparent;background:none}
 .file[aria-current=true]{background:var(--soft)}
-.viewer{border:1px solid var(--line);border-radius:10px;margin-top:12px;overflow:hidden}.viewer .code{border:0}
+.viewer{background:var(--raise);border:1px solid var(--line);border-radius:10px;margin-top:12px;overflow:hidden}.viewer .code{border:0}
 .viewer h3{padding:8px 12px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;margin:0 0 18px}.facts dt{color:var(--mute)}.facts dd{margin:0;overflow-wrap:anywhere}
 .note{background:var(--warn);color:var(--warnink);border-radius:8px;padding:9px 12px;margin:12px 0}
 .sect{margin:20px 0 8px}
 .out{background:var(--soft);border-radius:8px;padding:10px 12px;margin-top:12px;white-space:pre-wrap;overflow-wrap:anywhere;font:12.5px/1.6 var(--mono)}
-dialog{border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:22px;box-shadow:0 18px 60px #0004}
-dialog::backdrop{background:#0006}
-dialog h2{font-size:18px;margin-bottom:4px}
+code.cmd{font:12.5px/1.5 var(--mono);overflow-wrap:anywhere}
+.parts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.parts button{text-align:left;height:auto;padding:9px 12px;white-space:normal;align-items:flex-start}.parts button.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+ul.plain{list-style:none;margin:0;padding:0;overflow-wrap:anywhere;max-height:260px;overflow:auto}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--raise);color:var(--ink);width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:22px;box-shadow:var(--lift)}
+dialog::backdrop{background:#1d1c1a66}
+dialog h2{font-size:18px;letter-spacing:-.01em;margin-bottom:4px}
 .field{display:block;margin-top:13px}.field>span{display:block;font-weight:500;margin-bottom:4px}
-.field input,.field select,.field textarea{width:100%;min-height:36px;border:1px solid var(--line);border-radius:7px;background:var(--raise);padding:7px 10px}
+.field input,.field select,.field textarea{width:100%;min-height:36px;border:1px solid var(--line);border-radius:8px;background:var(--raise);padding:7px 10px}
+.field :is(input,select,textarea):hover{border-color:var(--line2)}.field :is(input,select,textarea):focus{outline:0;border-color:var(--fill);box-shadow:0 0 0 3px color-mix(in srgb,var(--fill) 16%,transparent)}
 .field textarea{font-family:var(--mono);font-size:12.5px;resize:vertical}
+.three{display:flex;gap:0 12px;flex-wrap:wrap}.three>*{flex:1 1 130px;min-width:0}.three>:first-child{flex-grow:2}
 .two{display:grid;grid-template-columns:2fr 1fr;gap:0 12px}
-.opt{display:flex;gap:10px;padding:12px;border:1px solid var(--line);border-radius:9px;margin-top:10px;cursor:pointer}
+.opt{display:flex;gap:10px;padding:12px;background:var(--raise);border:1px solid var(--line);border-radius:10px;margin-top:10px;cursor:pointer}
 .opt:has(:checked){border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .opt b{font-weight:600;display:block}.opt input{margin-top:4px;accent-color:var(--accent)}
 .foot{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
@@ -114,16 +125,16 @@ dialog h2{font-size:18px;margin-bottom:4px}
 .res{display:flex;gap:10px;padding:7px 0;border-top:1px solid var(--line)}.res .grow{min-width:0;overflow-wrap:anywhere}
 .pages{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}.pages th{text-align:left;font-weight:500;color:var(--mute)}.pages td,.pages th{padding:5px 8px 5px 0;border-top:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
 .opt:has(:disabled){opacity:.65;cursor:default}.sub{padding:4px 12px 4px 34px}.sub:empty{display:none}
-.err{color:var(--delink);margin-top:10px;overflow-wrap:anywhere}.err:empty{display:none}
+.err{color:var(--red);margin-top:10px;overflow-wrap:anywhere}.err:empty{display:none}
 .link{border:0;background:none;padding:0;min-height:0;color:var(--accent);text-decoration:underline}a{color:var(--accent)}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:9;display:flex;gap:12px;align-items:center;max-width:min(620px,calc(100vw - 24px));background:var(--ink);color:var(--bg);border-radius:10px;padding:10px 14px;overflow-wrap:anywhere}#toast button{background:none;border-color:currentColor;color:inherit}
 .tabs [role=tablist]{overflow-x:auto;min-width:0}.tabs [role=tab]{padding:4px 9px}
 @media(max-width:760px){#head [data-act=settings]{display:none}.tabs{padding:9px 6px}.tabs [role=tab]{padding:4px 7px}}
-.tray{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--bg)}
+.tray{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--raise)}
 #tray{max-width:740px;margin:0 auto 10px;max-height:55dvh;overflow:auto}
 .tray h3{margin:0 0 8px}.tray h3:not(:first-child){margin-top:18px}
 .flags{display:flex;flex-wrap:wrap;gap:7px}
-.flag{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:7px;padding:4px 10px;cursor:pointer;min-height:32px}
+.flag{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:4px 10px;cursor:pointer;min-height:32px}
 .flag input{accent-color:var(--accent);margin:0}.flag:has(:checked){border-color:var(--accent)}.flag:has(:focus-visible){outline:2px solid var(--accent);outline-offset:1px}
 .tray .go{display:flex;align-items:end;gap:10px;margin-top:12px}.tray .go .field{flex:1;margin:0;min-width:0}
 .prompts{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
@@ -132,28 +143,28 @@ dialog h2{font-size:18px;margin-bottom:4px}
 .prompt .rm{align-self:center;margin-left:4px}
 .acct{border-top:1px solid var(--line);padding:13px 0}.acct:first-of-type{margin-top:14px}
 .acct .row{align-items:flex-start}.acct .row>div{flex:1;min-width:0}.acct .more-in{margin-top:10px}
-.copy{display:flex;gap:8px;align-items:center;margin:8px 0}.copy code{flex:1;min-width:0;padding:7px 10px;border-radius:7px}
-a.btn{display:inline-flex;align-items:center;min-height:32px;padding:4px 12px;border:1px solid var(--line);border-radius:7px;color:var(--ink);text-decoration:none}a.btn:hover{background:var(--soft)}
+.copy{display:flex;gap:8px;align-items:center;margin:8px 0}.copy code{flex:1;min-width:0;padding:7px 10px;border-radius:8px}
+a.btn{display:inline-flex;align-items:center;min-height:32px;padding:4px 12px;border:1px solid var(--line);border-radius:8px;color:var(--ink);text-decoration:none}a.btn:hover{background:var(--soft)}
 @media(max-width:760px){.flag{min-height:40px}a.btn{min-height:40px}}
 @media(max-width:760px){.wide{display:none}#composer .row{gap:6px;min-width:0}#composer .chip{padding-inline:9px;white-space:nowrap}#aichip{min-width:0;overflow:hidden;text-overflow:ellipsis}}
 .needs{list-style:none;padding:0;margin:20px 0 0;border-bottom:1px solid var(--line)}.need{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);padding:14px 0}.need>div{flex:1;min-width:0;overflow-wrap:anywhere}.needai{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.needai span{flex:1}
-.ghcode{font-size:20px;letter-spacing:.08em}#ghlist{max-height:200px;overflow:auto;border:1px solid var(--line);border-radius:7px;margin-top:8px;padding:4px}#ghlist p{padding:6px 8px;margin:0}.repo-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:5px;cursor:pointer}.repo-row:hover,.repo-row:has(:checked){background:var(--soft)}.repo-row .cut{flex:1;min-width:0}.repo-row input{accent-color:var(--accent);margin:0}
-#fold input{flex:1;min-width:0;min-height:38px;border:1px solid var(--line);border-radius:7px;background:var(--raise);padding:4px 10px}
-a.btn.go-gh{background:var(--accent);border-color:var(--accent);color:var(--on)}
+.ghcode{font-size:20px;letter-spacing:.08em}#ghlist{max-height:200px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:8px;padding:4px}#ghlist p{padding:6px 8px;margin:0}.repo-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:5px;cursor:pointer}.repo-row:hover,.repo-row:has(:checked){background:var(--soft)}.repo-row .cut{flex:1;min-width:0}.repo-row input{accent-color:var(--accent);margin:0}
+#fold input{flex:1;min-width:0;min-height:38px;border:1px solid var(--line);border-radius:8px;background:var(--raise);padding:4px 10px}
+a.btn.go-gh{background:var(--fill);border-color:var(--fill);color:var(--on)}
 .ghcode{white-space:nowrap}
 .repo-row{width:100%;min-height:0;border:0;background:none;text-align:left;font-weight:400}.repo-row.on{background:var(--soft)}
 #ghsel{width:100%;display:flex;align-items:center;gap:8px;text-align:left;font-weight:400;min-height:38px}#ghsel .cut{flex:1;min-width:0}#ghsel .mute{color:var(--accent)}
 #pi{display:contents}#pv{flex:1;min-height:0;display:flex;flex-direction:column}#pv[hidden]{display:none}#app.pane.pvw{grid-template-columns:244px minmax(0,1fr) minmax(400px,44%)}
-.pvbar{display:flex;gap:6px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line)}.pvbar[hidden]{display:none}.pvbar form{flex:1;min-width:60px}.pvbar input{width:100%;min-height:32px;border:1px solid var(--line);border-radius:7px;background:var(--raise);padding:4px 10px}.pvmsg{padding:20px 16px}
+.pvbar{display:flex;gap:6px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line)}.pvbar[hidden]{display:none}.pvbar form{flex:1;min-width:60px}.pvbar input{width:100%;min-height:32px;border:1px solid var(--line);border-radius:8px;background:var(--raise);padding:4px 10px}.pvmsg{padding:20px 16px}
 .pvframe{flex:1;min-height:0;background:#fff}.pvframe[hidden]{display:none}.pvframe iframe{width:100%;height:100%;border:0;display:block}.pvlog{border-top:1px solid var(--line);flex:none}.pvlog summary{padding:8px 16px;cursor:pointer}.pvlog pre{margin:0;padding:0 16px 12px;max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
 @media(max-width:1080px){#app.pane.pvw{grid-template-columns:244px minmax(0,1fr)}#app.pvw #pane{width:min(720px,100vw)}}@media(max-width:760px){#app.pane.pvw{grid-template-columns:minmax(0,1fr)}.pvbar{flex-wrap:wrap}.pvbar form{flex-basis:100%}}
 #composer{container-type:inline-size}@container (max-width:600px){#composer .wide{display:none}#composer .row{gap:6px;min-width:0}#composer .chip{padding-inline:9px;white-space:nowrap}#aichip{min-width:0;overflow:hidden;text-overflow:ellipsis}}
-#opts,#usage{max-width:400px;margin-bottom:8px;max-height:min(60vh,520px);overflow:auto}#usage[hidden]{display:none}#usage h2{font-size:16px;margin:0 0 12px}#usage h2+h3{margin-top:0}#usage p{margin:8px 0 0}#usage .meter{height:6px;border-radius:3px;background:var(--soft);overflow:hidden;margin-top:6px}.meter i{display:block;height:100%;background:var(--accent)}.meter i.warn{background:var(--warnink)}.meter i.full{background:var(--delink)}#usage .notice{background:var(--warn);color:var(--warnink);padding:8px 10px;border-radius:7px}#opts[hidden]{display:none}#opts .field:first-child{margin-top:0}#opts p{margin:10px 0 0}
+#opts,#usage{max-width:400px;margin-bottom:8px;max-height:min(60vh,520px);overflow:auto}#usage[hidden]{display:none}#usage h2{font-size:16px;margin:0 0 12px}#usage h2+h3{margin-top:0}#usage p{margin:8px 0 0}#usage .meter{height:6px;border-radius:3px;background:var(--soft);overflow:hidden;margin-top:6px}.meter i{display:block;height:100%;background:var(--accent)}.meter i.warn{background:var(--amber)}.meter i.full{background:var(--red)}#usage .notice{background:var(--warn);color:var(--warnink);padding:8px 10px;border-radius:8px}#opts[hidden]{display:none}#opts .field:first-child{margin-top:0}#opts p{margin:10px 0 0}
 
-.alert{border:1px solid var(--line);border-radius:9px;padding:11px 13px;margin-top:9px}.alert p{margin:5px 0;overflow-wrap:anywhere}.alert .top,.top.sect{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}.top.sect{align-items:center;margin-bottom:8px}.top.sect h3{margin:0}.alert .flags{margin-top:9px}
+.alert{background:var(--raise);border:1px solid var(--line);border-radius:9px;padding:11px 13px;margin-top:9px}.alert p{margin:5px 0;overflow-wrap:anywhere}.alert .top,.top.sect{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}.top.sect{align-items:center;margin-bottom:8px}.top.sect h3{margin:0}.alert .flags{margin-top:9px}
 #head .alerts{background:var(--warn);color:var(--warnink);border-color:transparent}
-.scan{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:9px;padding:8px 12px}.scan button{flex:none}
-#ask{max-height:52dvh;overflow:auto;padding:4px 4px 8px}#ask[hidden],#input[hidden]{display:none}#ask fieldset{border:0;padding:0;margin:0 0 16px;min-width:0}#ask legend{font-weight:600;padding:0}#ask .opt{padding:9px 12px;margin-top:7px}#ask .opt .grow{flex:1;min-width:0}#ask .opt .small{display:block}#ask .other{width:100%;min-height:34px;margin:6px 0 0;border:1px solid var(--line);border-radius:7px;background:var(--bg);padding:5px 10px}
+.scan{display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--raise);border:1px solid var(--line);border-radius:9px;padding:8px 12px}.scan button{flex:none}
+#ask{max-height:52dvh;overflow:auto;padding:4px 4px 8px}#ask[hidden],#input[hidden]{display:none}#ask fieldset{border:0;padding:0;margin:0 0 16px;min-width:0}#ask legend{font-weight:600;padding:0}#ask .opt{padding:9px 12px;margin-top:7px}#ask .opt .grow{flex:1;min-width:0}#ask .opt .small{display:block}#ask .other{width:100%;min-height:34px;margin:6px 0 0;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:5px 10px}
 .pages td:not(:first-child),.pages th:not(:first-child){white-space:nowrap}dialog h3.sect{margin-bottom:4px}dialog input[type=file]{padding:6px}[data-day][hidden]{display:none}
 .res>button{align-self:center;flex:none}#composer.asks .chip:not(#asklater){display:none}.issue.sect{border-bottom:1px solid var(--line)}.issue summary b.grow{font-weight:600}
 .two[hidden]{display:none}
@@ -168,30 +179,37 @@ a.btn.go-gh{background:var(--accent);border-color:var(--accent);color:var(--on)}
 .branch{display:inline-flex;align-items:center;gap:7px;min-width:0;max-width:240px;color:var(--mute);border-color:transparent}
 #head [aria-pressed=true],.tagb[aria-pressed=true]{background:var(--soft);border-color:var(--accent)}
 #flow{border-bottom:1px solid var(--line);overflow-x:auto;flex:none}#flow ol{list-style:none;display:flex;gap:2px;margin:0;padding:5px 12px;min-width:max-content}#flow button{border-color:transparent;background:none;color:var(--mute);font-size:12.5px;display:flex;align-items:center;gap:7px;padding:3px 9px;min-height:30px}#flow i{font-style:normal;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;border:1px solid var(--line);font-size:11px}
-#flow .done i{background:var(--add);color:var(--addink);border-color:transparent}#flow .now button{color:var(--on);background:var(--accent);padding:3px 13px;margin:0 4px}#flow li:not(.now) button:hover{background:var(--soft)}.cnt{background:var(--warn);color:var(--warnink);border-radius:9px;padding:0 7px;font-weight:600}
+#flow .done i{background:var(--add);color:var(--addink);border-color:transparent}#flow .now button{color:var(--on);background:var(--fill);padding:3px 13px;margin:0 4px}#flow li:not(.now) button:hover{background:var(--soft)}.cnt{background:var(--warn);color:var(--warnink);border-radius:9px;padding:0 7px;font-weight:600}
 .lead{font-size:15px;max-width:62ch}.top{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}.top>button{flex:none}
-.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:12px}.tile{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:10px 12px;white-space:normal}.tile .score{font-size:19px;font-weight:650;line-height:1.3}.tile .score.mute{font-size:14px;font-weight:400;padding:4px 0 3px}.tile .score small{font-size:12px;font-weight:400;color:var(--mute)}.tile:hover:enabled{border-color:var(--accent)}
-.score.bad{color:var(--delink)}.score.mid{color:var(--warnink)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:12px}.tile{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:10px 12px;white-space:normal}.tile .score{font:400 20px/1.3 var(--mono);letter-spacing:-.02em}.tile .score.mute{font-size:14px;font-weight:400;padding:4px 0 3px}.tile .score small{font-size:12px;font-weight:400;color:var(--mute)}.tile:hover:enabled{border-color:var(--accent)}
+.score.bad{color:var(--red)}.score.mid{color:var(--warnink)}
 .tray .top+.tiles+h3{margin-top:20px}.tray details.more{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}.tray .prompt>button:hover{border-color:var(--accent)}
 .found,.review{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--raise)}.found h3,.review h3{font-size:15px}.found .areas{margin:10px 0}.found .areas:empty{display:none}.tagb{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;min-height:30px;padding:2px 10px}.found summary .mk,.issue summary .mk{margin-top:6px}.found.old{padding:8px 14px}.found.old>summary{cursor:pointer;font-size:13px}
 .review{border-color:var(--accent);padding:0;overflow:hidden;scroll-margin:12px}.review>.top{padding:14px 16px}.review .sure{padding:0 16px 14px}.review .sure p{margin-bottom:8px}.fx{border-top:1px solid var(--line)}
 .fxh{display:flex;align-items:center;gap:10px;width:100%;text-align:left;white-space:normal;border:0;border-radius:0;background:none;padding:12px 16px}.fxh b,.fix .top b{font-weight:600;display:block;font-size:14.5px;margin-top:3px}.fxh[aria-expanded=true] .down{transform:rotate(225deg)}.kind{display:flex;align-items:center;gap:9px;font-size:12.5px;color:var(--mute)}
 .fxb{padding:0 16px 14px}.fxb>*+*{margin-top:12px}.fix>.fxb{padding:0 13px 13px}.say h4{margin:0 0 2px;font-size:12.5px;font-weight:600;color:var(--mute)}.say p{max-width:68ch;overflow-wrap:anywhere}.fxb .code{border:1px solid var(--line);border-radius:8px;margin-top:8px}.fxb .path{margin:8px 0 4px;overflow-wrap:anywhere}
-.fx .acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 16px;background:var(--soft)}.fix .acts{flex-wrap:wrap}.fix .top .grow{min-width:0}
-.ba{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ba>div{border:1px solid var(--line);border-radius:8px;padding:8px 11px;overflow-wrap:anywhere}@media(max-width:560px){.ba{grid-template-columns:1fr}}
+.fx .acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 16px;background:var(--raise2);border-top:1px solid var(--line)}.fix .acts{flex-wrap:wrap}.fix .top .grow{min-width:0}
+.ba{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ba>div{background:var(--raise);border:1px solid var(--line);border-radius:8px;padding:8px 11px;overflow-wrap:anywhere}@media(max-width:560px){.ba{grid-template-columns:1fr}}
 .mid{text-align:center}.scan .working{min-width:0;overflow-wrap:anywhere}
 #ask .q{font-weight:600;margin:4px 2px 10px;overflow-wrap:anywhere}.picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}.picks button{text-align:left;white-space:normal;padding:9px 13px}.picks span{display:block}.picks .small{font-weight:400;opacity:.85}
-.tests{margin-top:12px}.tests .res{align-items:center}.right{text-align:right;flex:none}.right .score{font-size:16px}
-.ftree ul{list-style:none;margin:0;padding:0}.ftree ul ul{padding-left:12px;margin-left:11px;border-left:1px solid var(--line)}.node{display:flex;align-items:center;gap:7px;width:100%;text-align:left;border-color:transparent;background:none;min-height:28px;padding:2px 8px;font-size:13px}.node .cut{flex:1}.node:not(.dir){padding-left:28px}.dir{font-weight:550}.dir .down{transform:rotate(-45deg);margin:0 4px 0 1px}.dir[aria-expanded=true] .down{transform:rotate(45deg) translate(-2px,-2px)}
+.tests{margin-top:12px}.tests .res{align-items:center}.right{text-align:right;flex:none}.right .score{font:400 16px var(--mono)}
+.ftree ul{list-style:none;margin:0;padding:0}.ftree ul ul{padding-left:12px;margin-left:11px;border-left:1px solid var(--line)}.node{display:flex;align-items:center;gap:7px;width:100%;text-align:left;border-color:transparent;background:none;min-height:28px;padding:2px 8px;font-size:13px}.node .cut{flex:1}.node:not(.dir){padding-left:28px}.dir{font-weight:500}.dir .down{transform:rotate(-45deg);margin:0 4px 0 1px}.dir[aria-expanded=true] .down{transform:rotate(45deg) translate(-2px,-2px)}
 .tabs h2{font-size:14px;padding:0 6px}#app.big #pane{position:fixed;inset:0;width:auto;z-index:4;background:var(--bg)}
 .pvfix{border-bottom:1px solid var(--line);background:var(--add);color:var(--addink);flex:none;max-height:40%;overflow:auto}.pvfix summary{padding:8px 16px;cursor:pointer;font-weight:600}.pvfix ul{list-style:none;margin:0;padding:0 16px 10px;background:var(--bg);color:var(--ink)}.pvfix li{display:flex;gap:9px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line)}.pvfix li .mk{margin-top:6px}.pvfix li .small{display:block}
-dialog .other{width:100%;min-height:34px;margin:7px 0 0;border:1px solid var(--line);border-radius:7px;background:var(--raise);padding:5px 10px}dialog .res{align-items:center}
+dialog .other{width:100%;min-height:34px;margin:7px 0 0;border:1px solid var(--line);border-radius:8px;background:var(--raise);padding:5px 10px}dialog .res{align-items:center}
 #send[hidden]{display:none}
 @media(max-width:760px){.branch{max-width:110px}#head [data-act=toggle]{padding-inline:8px}.fx .acts button,.picks button{min-height:42px}.node{min-height:38px}#flow ol{padding:4px 8px}}
 .empty:has(.tray){padding-top:8px}.branch{flex:0 1 auto;min-width:64px}main{container-type:inline-size}@container (max-width:560px){#head{gap:6px;padding-inline:10px}#head h1{max-width:38%;flex-shrink:1}#head button{padding-inline:9px}#flow button{padding-inline:7px}}
 html,body{overflow:clip;height:100%}#app,main{overflow:clip}
 dialog p+.res,#pane h3+.res{margin-top:10px}
 .gained{gap:6px 14px;margin-top:8px}
+.hero{display:grid;grid-template-columns:1fr auto;gap:14px 20px;align-items:center}.hero h3{font-size:19px;letter-spacing:-.01em;margin:0 0 4px}.hero p{max-width:60ch}.big{font-size:16px;padding:12px 24px;min-height:50px}.how{grid-column:1/-1;margin:0;padding:12px 0 0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 22px;border-top:1px solid var(--line);font-size:13.5px;color:var(--mute)}.how b{color:var(--ink);font-weight:600}
+.tile .score{font-size:15px;font-weight:600;line-height:1.4;font-family:inherit;letter-spacing:0;text-align:left}.right .score{font-size:14px;font-weight:600;font-family:inherit}.tray .hero+h3{margin-top:22px}.auto{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px 20px;padding-top:14px;border-top:1px solid var(--line)}.auto button{flex:none}
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}.board button{min-width:0;white-space:normal;justify-content:flex-start;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 14px;text-align:left;height:auto;background:none}.board b{font-size:22px;line-height:1.2;font-variant-numeric:tabular-nums}.board span{font-size:13px;color:var(--mute);line-height:1.35}.board button[aria-pressed=true]{background:var(--hover);border-color:var(--accent)}.board button:disabled{opacity:.6}.board .b-done b{color:var(--addink)}
+.issue.done{display:flex;gap:10px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}.issue.done .mk{margin-top:7px;flex:none}.issue.done button{flex:none}.issue.done b{font-weight:500}.again{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}.again span{flex:1 1 220px}
+.soon{margin-top:16px}.soon h4{margin:0;font-size:14px;font-weight:600}.soon>summary{cursor:pointer;padding:6px 0;font-size:14px}.soon>.issue:first-of-type{margin-top:8px}.s0{border-left:3px solid var(--red);padding-left:12px}.s1{border-left:3px solid var(--amber);padding-left:12px}.found>details.soon{border-top:1px solid var(--line);padding-top:8px}.found .end{margin-top:12px}
+.issue .in>p{max-width:68ch}.issue summary{cursor:pointer;min-height:24px}.tech{margin:8px 0 0;padding-left:18px;max-height:280px;overflow:auto}.tech li{margin-top:7px;overflow-wrap:anywhere}.prog{align-items:flex-start;padding:12px 14px}.prog .grow{min-width:0}.prog .meter{margin:9px 0}.quick{margin-top:2px}
+@media(max-width:560px){.board{gap:6px}.board button{padding:9px 10px}.auto{flex-direction:column;align-items:stretch}.hero{grid-template-columns:minmax(0,1fr)}.hero .big{width:100%}.found .top,.review>.top{flex-direction:column}.found .top>button{width:100%;min-height:46px}.issue .flags button{min-height:42px}}
 </style>
 </head>
 <body>
@@ -207,10 +225,10 @@ dialog p+.res,#pane h3+.res{margin-top:10px}
       <div id="usage" class="tray" role="group" aria-label="Usage" hidden></div>
       <div class="box">
         <div id="ask" role="group" aria-label="Questions from the AI" hidden></div>
-        <textarea id="input" rows="1" maxlength="8000" aria-label="Message" placeholder="Describe what to look for or fix"></textarea>
+        <textarea id="input" rows="1" maxlength="8000" aria-label="Message" placeholder="Ask anything, or say what you want changed"></textarea>
         <div class="row">
           <button type="button" class="chip" data-act="opts" id="aichip" aria-expanded="false"></button>
-          <button type="button" class="chip" data-act="tray" id="fullcheck" aria-expanded="false">Tests<span class="wide"> and prompts</span></button>
+          <button type="button" class="chip" data-act="tray" id="fullcheck" aria-expanded="false">Tests<span class="wide"> and ideas</span></button>
           <button type="button" class="chip" data-act="usage" id="usechip" aria-expanded="false" hidden></button>
           <button type="button" class="chip wide" data-act="newchat" id="newchat">New chat</button>
           <button type="button" class="chip" data-act="asklater" id="asklater" hidden></button>
@@ -236,7 +254,7 @@ const when = t => new Date(t * 1000).toLocaleString([], {dateStyle:'medium', tim
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : '';
 const firstLine = s => String(s || '').split(/(?<=[.!?])\s/)[0];
 const store = {get:k => { try { return localStorage.getItem(k); } catch { return null; } }, set:(k, v) => { try { localStorage.setItem(k, v); } catch {} }};
-const S = {pvAsked:new Set(), projects:[], ai:{}, claude:{}, cli:{}, cur:null, fixes:[], report:null, test:null, msgs:[], files:null, file:null, fileText:'', q:'', tab:'tests', view:'preview', dirs:new Set(), fxOpen:null, confirm:null, run:null, testing:null, deploying:null, allFixes:false};
+const S = {pvAsked:new Set(), projects:[], ai:{}, claude:{}, cli:{}, cur:null, fixes:[], report:null, test:null, msgs:[], files:null, file:null, fileText:'', q:'', tab:'tests', view:'preview', dirs:new Set(), fxOpen:null, confirm:null, run:null, testing:null, deploying:null, dep:null, part:'', depOpt:{replace:false, clean:false, run:[]}, allFixes:false};
 const P = () => S.projects.find(p => p.id === S.cur);
 const say = t => { $('#live').textContent = t; };
 let toastT;
@@ -268,7 +286,7 @@ async function loadFile(path) {
   try { const d = await api('GET', `/api/projects/${id}/files?path=${encodeURIComponent(path)}`); if (S.cur === id) { S.file = path; S.fileText = d.text; S.fileErr = ''; } }
   catch (e) { if (S.cur === id) { S.file = path; S.fileText = ''; S.fileErr = e.message; } }
 }
-async function refresh(withChat) { try { await loadState(); await loadProject(withChat); } catch (e) { toast(e.message); } render(); pvPoll(); }
+async function refresh(withChat) { try { await loadState(); await loadProject(withChat); } catch (e) { toast(e.message); } render(); pvPoll(); depPoll(true); }
 const busy = p => !!p && ((S.run && S.run.id === p.id) || p.busy);
 
 /* ---------- what is connected and what comes next */
@@ -282,40 +300,44 @@ function aiReady() {
 const aiName = () => { const a = S.ai; return a.engine === 'claude_code' ? 'Claude Code' : CLI[a.engine] ? CLI[a.engine].label : ((a.providers || {})[a.provider] || {}).label + ' API'; };
 const aiLabel = () => aiReady() ? aiName() : 'Connect an AI';
 const passed = p => !!(p.test && p.test.ok && !p.test.stale);
-const published = p => passed(p) && p.last_deploy && p.last_deploy.ok && p.last_deploy.at >= p.test.at;
+const backOn = p => p.back && !p.back.off ? p.back : null;
+const upSince = (p, L) => !!(L && L.ok && L.at >= p.test.at);
+const published = p => passed(p) && upSince(p, p.last_deploy) && (!backOn(p) || upSince(p, p.back.last_deploy));
+const partOf = p => S.part && backOn(p) || p; // where this part goes, its login and its last deploy
 function next(p) {
   if (!p || p.status !== 'ready') return null;
   const n = p.fixes.pending || 0;
   if (busy(p) || scanning() || S.testing === p.id || S.deploying === p.id) return null;
-  if (n) return ['Review ' + fixes(n), 'review'];
-  if (!checked(p)) return ['Run all tests', 'scan', 'all'];
-  if (p.fixes.approved && (!p.test || p.test.stale)) return ['Check my changes', 'test'];
-  if (p.test && !p.test.stale && !p.test.ok) return ['See what failed', 'tab', 'tests'];
-  return !p.fixes.approved || published(p) ? ['Run all tests', 'scan', 'all'] : p.deploy.protocol ? ['Deploy', 'tab', 'deploy'] : ['Deploy', 'target', 'deploy'];
+  if (n) return [`See ${n === 1 ? 'the fix' : 'the ' + fixes(n)}`, 'review'];
+  if (!checked(p)) return ['Test my project', 'scan', 'all'];
+  if (p.fixes.approved && (!p.test || p.test.stale)) return ['Check it still works', 'test'];
+  if (p.test && !p.test.stale && !p.test.ok) return ['See what went wrong', 'tab', 'tests'];
+  if (!p.fixes.approved && p.to_fix) return [`See ${p.to_fix === 1 ? 'what' : 'the ' + things(p.to_fix)} to fix`, 'tofound'];
+  return !p.fixes.approved || published(p) ? ['Test my project', 'scan', 'all'] : p.deploy.protocol ? ['Put it live', 'tab', 'deploy'] : ['Put it live', 'target', 'deploy'];
 }
 const fixes = n => `${n} ${n === 1 ? 'fix' : 'fixes'}`;
 const scanning = () => !!(S.care && (S.care.scanning || S.care.running));
-const checked = p => !!(p.has_report || (S.care && S.care.scan) || S.fixes.length);
+const checked = p => !!(p.has_report || p.tested || (S.care && S.care.scan) || S.fixes.length);
 function flow() { // the way from a test to the live site, always in view
   const p = P(), el = $('#flow'), on = !!p && p.status === 'ready' && S.loaded; el.hidden = !on; if (!on) return;
   const n = p.fixes.pending || 0, a = p.fixes.approved || 0, go = next(p), bad = p.test && !p.test.stale && !p.test.ok;
-  const steps = [['Test', checked(p), 'tab', 'tests'], ['Approve fixes', a > 0 && !n, n ? 'review' : 'tab', 'fixes', n || ''], ['Check changes', a > 0 && passed(p), 'tab', 'tests', bad ? 'failed' : ''], ['Deploy', !!published(p), 'tab', 'deploy']];
-  const now = !go ? -1 : {review:1, test:2, scan:0, target:3}[go[1]] ?? (go[2] === 'tests' ? 2 : 3);
+  const steps = [['Test', checked(p), 'tab', 'tests'], ['Fix', a > 0 && !n, n ? 'review' : 'tab', 'fixes', n || ''], ['Check', a > 0 && passed(p), 'tab', 'tests', bad ? 'failed' : ''], ['Go live', !!published(p), 'tab', 'deploy']];
+  const now = !go ? -1 : {review:1, tofound:1, test:2, scan:0, target:3}[go[1]] ?? (go[2] === 'tests' ? 2 : 3);
   const h = `<ol>${steps.map(([t, done, act, id, more], i) => i === now ? `<li class="now"><button class="primary" data-act="${go[1]}" data-id="${go[2] || ''}" aria-current="step">${go[0]}</button></li>` : `<li class="${done ? 'done' : ''}"><button data-act="${act}" data-id="${id}"><i aria-hidden="true">${done ? '\u2713' : i + 1}</i>${t}${done ? '<span class="sr"> done</span>' : ''}${more ? ` <span class="cnt">${more}</span>` : ''}</button></li>`).join('')}</ol>`;
   if (S.flowHtml !== h) el.innerHTML = S.flowHtml = h;
 }
 function status(p) {
-  if (p.status !== 'ready') return p.status === 'error' ? 'Could not be set up' : 'Cloning';
+  if (p.status !== 'ready') return p.status === 'error' ? 'Could not be added' : 'Copying the code';
   if (busy(p)) return 'AI is working';
   const n = p.fixes.pending || 0;
-  if (n) return fixes(n) + ' to approve';
-  if (p.test && !p.test.stale) return !p.test.ok ? 'Tests failed' : published(p) ? 'Deployed' : 'Ready to deploy';
-  return p.fixes.approved ? 'Changes to check' : p.has_report ? 'Tested' : 'Not tested yet';
+  if (n) return fixes(n) + ' ready';
+  if (p.test && !p.test.stale) return !p.test.ok ? 'Something broke' : published(p) ? 'Live' : 'Ready to go live';
+  return p.fixes.approved ? 'Changes to check' : p.to_fix ? things(p.to_fix) + ' to fix' : p.has_report || p.tested ? 'All good' : 'Not tested yet';
 }
 
 /* ---------- left, header, chat */
 function side() {
-  $('#side').innerHTML = `<div class="name">AI Code Fix</div><button data-act="new">New project</button>
+  $('#side').innerHTML = `<div class="name"><span class="logo"><img src="/brand/ark-mark.svg" alt="ARK"></span><span>CAH<small>Code Analyzer and Helper</small></span></div><button data-act="new">New project</button>
   <div class="list"><h2>Projects</h2>${S.projects.map(p => `<button class="item" data-act="project" data-id="${esc(p.id)}" aria-current="${p.id === S.cur}"><span class="cut">${esc(p.name)}</span><span class="small mute">${status(p)}</span></button>`).join('') || '<p class="small mute" style="padding:4px 10px">None yet</p>'}</div>
   ${P() ? '<button class="item" data-act="settings">Project settings</button>' : ''}
   <button class="item" data-act="ai"><span>AI connection</span><span class="small mute cut">${esc(aiReady() ? aiName() : 'Not connected')}</span></button>
@@ -325,11 +347,11 @@ const paneIs = v => $('#app').classList.contains('pane') && S.view === v;
 function head() {
   flow();
   const p = P();
-  $('#head').innerHTML = `<button class="menu" data-act="menu">Menu</button><h1 class="cut">${esc(p ? p.name : 'AI Code Fix')}</h1>${p && p.status === 'ready' ? `<button class="branch" data-act="branches" title="${esc(p.repo_url.replace(/^https?:\/\//, ''))}"><span class="sr">Branch: </span><span class="cut">${esc(p.branch || 'No branch')}</span><i class="down" aria-hidden="true"></i></button>` : ''}<span class="grow"></span>
+  $('#head').innerHTML = `<button class="menu" data-act="menu">Menu</button><h1 class="cut">${esc(p ? p.name : 'Code Analyzer and Helper')}</h1>${p && p.status === 'ready' ? `<button class="branch" data-act="branches" title="The version of the project you work on"><span class="sr">Version: </span><span class="cut">${esc(p.branch || 'One version')}</span><i class="down" aria-hidden="true"></i></button>` : ''}<span class="grow"></span>
   ${p && p.alerts ? `<button class="alerts" data-act="tab" data-id="health">${p.alerts}<span class="wd"> ${p.alerts === 1 ? 'alert' : 'alerts'}</span></button>` : ''}${p && p.status === 'ready' ? `<button data-act="preview" aria-pressed="${paneIs('preview')}">Preview</button><button data-act="toggle" aria-pressed="${paneIs('details')}">Details</button>` : ''}`;
 }
+const inline = t => esc(t).split(/(`[^`]+`)/).map(x => /^`[^`]+`$/.test(x) ? `<code>${x.slice(1, -1)}</code>` : x).join('').replace(/\*\*(?=\S)((?:<code>[^]*?<\/code>|(?!<\/?code>)[^])+?)\*\*/g, '<b>$1</b>');
 function md(src) {
-  const inline = t => esc(t).split(/(`[^`]+`)/).map(x => /^`[^`]+`$/.test(x) ? `<code>${x.slice(1, -1)}</code>` : x.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')).join('');
   return String(src).split(/(```[\s\S]*?(?:```|$))/).map(part => {
     if (part.startsWith('```')) return `<pre>${esc(part.replace(/^```[^\n]*\n?/, '').replace(/```$/, ''))}</pre>`;
     let out = '', list = null, para = [];
@@ -343,7 +365,7 @@ function md(src) {
     flush(); end(); return out;
   }).join('');
 }
-const LABEL = {pending:'To approve', approved:'In the preview', rejected:'Skipped', conflict:'No longer fits'};
+const LABEL = {pending:'Waiting for you', approved:'Done', rejected:'Left as it was', conflict:'No longer fits'};
 const issueOf = f => ((S.report || {}).issues || []).find(i => i.fix_id === f.id);
 const info = f => f.info || {}, isNew = f => /^--- \/dev\/null/.test(f.diff || '');
 const title = f => info(f).title || (issueOf(f) || {}).title || firstLine(f.explanation);
@@ -364,51 +386,91 @@ function beforeAfter(f) { // when a change is about words people read, show the 
 }
 function fixBody(f) { // what, why and what for, for somebody who does not read code
   const n = info(f), i = issueOf(f), part = (h, t) => t ? `<div class="say"><h4>${h}</h4><p>${esc(t)}</p></div>` : '';
-  return (n.cause ? part('What is wrong', n.problem) + part('What causes it', n.cause) + part('How this fix helps', n.help)
-      : part('What is wrong', i ? i.problem : '') + part('What the AI wrote', f.explanation) + `<p><button class="link" data-act="explain" ${aiReady() && !busy(P()) ? '' : 'disabled'}>Explain it in plain words</button></p>`)
+  return (n.cause ? part('What is wrong', n.problem) + part('Why it happens', n.cause) + part('What gets better', n.help)
+      : part('What is wrong', i ? i.problem : '') + part('What the AI wrote', f.explanation) + `<p><button class="link" data-act="explain" ${aiReady() && !busy(P()) ? '' : 'disabled'}>Explain it in simple words</button></p>`)
     + (parts(f).length > 1 ? '' : beforeAfter(f)) + (f.note ? `<div class="note">${esc(f.note)}</div>` : '')
-    + `<details class="more" data-k="code${f.id}"><summary class="small">Show the code</summary><p class="small mute mono path">${esc(f.file)}${isNew(f) ? ' (new file)' : ''}</p>${n.cause ? `<p class="small">${esc(f.explanation)}</p>` : ''}${diff(f.diff)}${parts(f).slice(1).map(x => `<p class="small mute mono path">${esc(x.file)}${isNew(x) ? ' (new file)' : ''}</p>${diff(x.diff)}`).join('')}</details>`;
+    + `<details class="more" data-k="code${f.id}"><summary class="small">For a developer: the exact change</summary><p class="small mute mono path">${esc(f.file)}${isNew(f) ? ' (new file)' : ''}</p>${n.cause ? `<p class="small">${esc(f.explanation)}</p>` : ''}${diff(f.diff)}${parts(f).slice(1).map(x => `<p class="small mute mono path">${esc(x.file)}${isNew(x) ? ' (new file)' : ''}</p>${diff(x.diff)}`).join('')}</details>`;
 }
 function fixActs(f) {
-  const see = info(f).page || !isNew(f) ? `<button data-act="see" data-id="${f.id}">See it in the preview</button>` : '';
-  return f.status === 'pending' ? `<button class="primary" data-act="approve" data-id="${f.id}">Approve</button><button data-act="reject" data-id="${f.id}">Skip</button><span class="grow"></span>${info(f).page && !isNew(f) ? `<button class="plain" data-act="see" data-id="${f.id}">See the page now</button>` : ''}`
-    : f.status === 'conflict' ? `<button data-act="refix" data-id="${f.id}">Ask for a new fix</button><button data-act="reject" data-id="${f.id}">Skip</button>`
+  const see = info(f).page || !isNew(f) ? `<button data-act="see" data-id="${f.id}">See how it looks</button>` : '', what = `<button class="plain" data-act="mean" data-id="${f.id}" ${canTalk() ? '' : 'disabled'}>Explain more</button>`;
+  return f.status === 'pending' ? `<button class="primary" data-act="approve" data-id="${f.id}">Yes, do this</button><button data-act="reject" data-id="${f.id}">No, leave it</button>${what}<span class="grow"></span>${info(f).page && !isNew(f) ? `<button class="plain" data-act="see" data-id="${f.id}">See the page now</button>` : ''}`
+    : f.status === 'conflict' ? `<button data-act="refix" data-id="${f.id}">Make a new fix</button><button data-act="reject" data-id="${f.id}">No, leave it</button>`
     : `${f.status === 'approved' ? see : ''}<button data-act="undo" data-id="${f.id}">${f.status === 'approved' ? 'Undo' : 'Bring back'}</button>`;
 }
 const fixHead = f => `<span class="grow"><span class="kind">${tag(areaOf(f))}${sevOf(f) ? sevBadge(sevOf(f)) : ''}</span><b>${esc(title(f))}</b></span>`;
 function review() { // the fixes that wait, in the chat itself, the most important one open
   const l = byWeight(S.fixes.filter(f => f.status === 'pending')); if (!l.length) return '';
   const at = S.fxOpen === 0 ? 0 : l.some(f => f.id === S.fxOpen) ? S.fxOpen : l[0].id;
-  return `<section class="review" aria-label="Fixes to approve"><div class="top"><div><h3>${fixes(l.length)} to approve</h3><p class="small mute">${l.length > 1 ? 'The most important one is first. ' : ''}What you approve shows in the preview. Nothing goes live until you deploy.</p></div>${l.length > 1 && S.confirm !== 'all' ? '<button data-act="askall">Approve all</button>' : ''}</div>
-  ${S.confirm === 'all' ? `<div class="sure"><p>Approve all ${l.length}? You can undo each one afterwards.</p><div class="row"><button class="primary" data-act="approveall">Approve ${fixes(l.length)}</button><button data-act="cancel">Cancel</button></div></div>` : ''}
+  return `<section class="review" aria-label="Fixes that wait for you"><div class="top"><div><h3>${l.length === 1 ? 'A fix is ready. Shall I make it?' : l.length + ' fixes are ready. Which ones shall I make?'}</h3><p class="small mute">${l.length > 1 ? 'The most important one is first. ' : ''}You can undo each one. Your live site stays as it is until you put the changes live.</p></div>${l.length > 1 && S.confirm !== 'all' ? '<button data-act="askall">Yes to all</button>' : ''}</div>
+  ${S.confirm === 'all' ? `<div class="sure"><p>Make all ${l.length} changes? You can undo each one afterwards.</p><div class="row"><button class="primary" data-act="approveall">Yes, make all ${l.length}</button><button data-act="cancel">Cancel</button></div></div>` : ''}
   ${l.map(f => `<article class="fx ${f.id === at ? 'on' : ''}"><button class="fxh" data-act="fxopen" data-id="${f.id}" aria-expanded="${f.id === at}">${fixHead(f)}<i class="down" aria-hidden="true"></i></button>${f.id === at ? `<div class="fxb">${fixBody(f)}</div><div class="acts">${fixActs(f)}</div>` : ''}</article>`).join('')}</section>`;
 }
 /* ---------- what the tests found, in the chat */
 function issueState(x, at) {
   const f = S.fixes.filter(f => f.id === x.fix_id || (info(f).issue || '').split(/\s*,\s*/).includes(x.id)).sort((a, b) => b.id - a.id)[0];
   if (f && f.status !== 'rejected') return {k:f.status === 'approved' ? 'done' : 'fix', t:f.status === 'approved' ? 'Solved' : 'Fix ready', f};
-  const away = ((S.care || {}).ignored || {})[x.id]; if (away) return {k:'away', t:'Put aside', why:away.by === 'ai' ? 'The AI looked at it: ' + away.why : 'You put this aside.'};
+  const away = ((S.care || {}).ignored || {})[x.id]; if (away) return {k:'away', t:'Put aside', why:away.by === 'ai' ? 'The AI looked at it: ' + away.why : 'You chose to leave this as it is.'};
   const s = (S.care || {}).scan; if (/^[0-9a-f]{12}$/.test(x.id) && s && s.created > at && !s.findings.some(g => g.key === x.id)) return {k:'done', t:'Solved'};
   return f ? {k:'open', t:'Skipped', f} : {k:'open', t:''};
 }
 const gained = d => { const l = Object.keys(AREAS).filter(a => d.before && d.scores && d.before[a] != null && d.scores[a] != null && d.scores[a] !== d.before[a]); return l.length ? `<div class="flags gained">${l.map(a => `<span class="atag small">${mark(a)}${AREAS[a]} ${d.before[a]} <span aria-hidden="true">\u2192</span><span class="sr">to</span> <b>${d.scores[a]}</b></span>`).join('')}</div>` : ''; };
-const FOUND = {tools:'What the test found', ai:'What the check found', tests:'What your changes broke'};
+const canTalk = () => aiReady() && !busy(P()) && !scanning() && !S.run;
+const SHOT = {open:'', fix:'Fix ready', done:'Solved', away:'Put aside'};
+function entries(items, words, at) { // issues of one kind are one thing to decide
+  const by = new Map(), W = words || {};
+  for (const x of items) { const k = x.kind && W[x.kind] ? x.kind : '=' + x.id; if (!by.has(k)) by.set(k, []); by.get(k).push({...x, st:issueState(x, at)}); }
+  return [...by].map(([k, l]) => {
+    const w = W[k], open = l.filter(x => x.st.k === 'open'), of = open.length ? open : l, fx = l.find(x => x.st.k === 'fix') || l.find(x => x.st.k === 'done' && x.st.f);
+    const worst = of.reduce((a, x) => rank(x.severity) < rank(a) ? x.severity : a, 'low'), k2 = open.length ? 'open' : fx && l.some(x => x.st.k === 'fix') ? 'fix' : l.every(x => x.st.k === 'away') ? 'away' : 'done';
+    return {k, l, open, state:k2, sev:worst, area:of[0].area, f:fx && fx.st.f, why:(l.find(x => x.st.why) || {st:{}}).st.why,
+      title:w ? (of.length > 1 && w.many ? w.many.replace('{n}', of.length) : w.one) : of[0].title, means:w ? w.means : of[0].text, better:w ? w.better : '', plain:!w, gone:l.length - open.length};
+  });
+}
+function issueRow(e, key) { // what it is, what it means, and one button
+  const ids = e.open.map(x => x.id).join(','), all = e.l.map(x => x.id).join(','), can = canTalk(), code = /`|<\/?\w|[{};]|\w\(/;
+  const tech = e.l.map(x => `<li><b>${esc(x.title)}</b>${x.file ? ` <button class="link mono" data-act="file" data-id="${esc(x.file)}">${esc(x.file)}${x.line ? ':' + x.line : ''}</button>` : (x.where || []).length ? ` <span class="mute">${x.where.slice(0, 5).map(esc).join(', ')}</span>` : ''}${x.text && !(e.plain && x.text === e.means) ? `<br>${esc(x.text)}` : ''}${x.advice ? `<br><span class="mute">What to change:</span> ${esc(x.advice)}` : ''}</li>`);
+  return `<details class="issue" data-k="${key}${esc(e.k)}"><summary>${mark(e.area)}<span class="grow ${e.state === 'open' ? '' : 'mute'}">${esc(e.title)}</span>${e.state === 'open' ? '' : `<span class="badge ${e.state === 'done' ? 'approved' : e.state === 'fix' ? 'pending' : ''}">${SHOT[e.state]}</span>`}</summary><div class="in">
+    ${e.means ? `<p>${esc(e.means)}</p>` : ''}${e.better ? `<p><b>Once it is fixed:</b> ${esc(e.better)}</p>` : ''}${e.state === 'open' && e.gone ? `<p class="small mute">${e.gone} of ${e.l.length} already taken care of.</p>` : ''}${e.why ? `<p class="mute">${esc(e.why)}</p>` : ''}
+    <div class="flags">${e.state === 'open' ? `<button class="primary" data-act="solve" data-id="${ids}" ${can ? '' : 'disabled'}>Fix this for me</button>` : ''}${e.f ? `<button data-act="show" data-id="${e.f.id}">See the fix</button>` : ''}<button data-act="mean" data-id="${all}" ${can ? '' : 'disabled'}>What does this mean for me?</button>${e.state === 'open' ? `<button class="plain" data-act="putaside" data-id="${ids}">Leave it as it is</button>` : e.state === 'away' ? `<button data-act="takeback" data-id="${all}">Put it back on the list</button>` : ''}</div>
+    ${tech.length ? `<details class="more" data-k="t${key}${esc(e.k)}"><summary class="small">For a developer</summary><ul class="tech small">${tech.slice(0, 25).join('')}${tech.length > 25 ? `<li class="mute">and ${tech.length - 25} more</li>` : ''}</ul></details>` : ''}</div></details>`;
+}
+const HOWSOON = [['Fix these first', 'These matter most for you and your visitors.', ['critical', 'high']], ['Fix these soon', 'Not urgent, but worth doing.', ['medium']], ['Small things', 'Nice to have, no hurry.', ['low']]];
+function issueList(l, key, left) { // left: only what is still open or was put aside
+  const open = l.filter(e => e.state === 'open'), rest = l.filter(e => left ? e.state === 'away' : e.state !== 'open');
+  return HOWSOON.map(([h, t, sv], i) => { const m = open.filter(e => sv.includes(e.sev)); if (!m.length) return '';
+      const rows = m.map(e => issueRow(e, key)).join(''), only = !open.some(e => !sv.includes(e.sev));
+      return i === 2 && !only ? `<details class="soon" data-k="${key}low"><summary><b>${h}</b> <span class="mute">${m.length}, no hurry</span></summary>${rows}</details>` : `<div class="soon s${i}"><h4>${h} <span class="mute">${m.length}</span></h4><p class="small mute">${t}</p>${rows}</div>`; }).join('')
+    + (rest.length ? `<details class="soon" data-k="${key}rest"><summary><b>${left ? 'You left these as they are' : 'Taken care of'}</b> <span class="mute">${rest.length}</span></summary>${rest.map(e => issueRow(e, key)).join('')}</details>` : '');
+}
+const things = n => plural(n, 'thing');
+function inShort(l) { // the result in one sentence
+  const n = sv => l.filter(e => e.state === 'open' && sv.includes(e.sev)).length, a = n(['critical', 'high']), b = n(['medium']), c = n(['low']);
+  if (!(a + b + c)) return 'Everything that was found is taken care of.';
+  const more = [b && `${b} to fix soon`, c && `${c} small ${c === 1 ? 'one' : 'ones'}`].filter(Boolean).join(' and ');
+  return a ? `${a === 1 ? 'One thing needs' : a + ' things need'} your attention first${more ? ', then ' + more : ''}.` : b ? `Nothing serious. ${things(b)} to fix soon${c ? `, and ${c} small ${c === 1 ? 'one' : 'ones'}` : ''}.` : `Looking good. Only ${things(c)} left, and there is no hurry.`;
+}
+const fixedOnes = l => [...whole(S.fixes.filter(f => f.status === 'approved')).sort((a, b) => (b.decided || b.created) - (a.decided || a.created)), ...l.filter(e => e.state === 'done' && !e.f)];
+function board(l, key) { // what was found, what waits for a yes, what is fixed
+  const wait = byWeight(S.fixes.filter(f => f.status === 'pending')), done = fixedOnes(l), todo = l.filter(e => e.state === 'open').length, n = {todo, wait:wait.length, done:done.length};
+  const at = S.board && n[S.board] ? S.board : todo || l.some(e => e.state === 'away') ? 'todo' : wait.length ? 'wait' : 'done';
+  const line = f => `<div class="issue done">${mark(areaOf(f))}<div class="grow"><b>${esc(title(f))}</b>${info(f).help ? `<p class="small mute">${esc(info(f).help)}</p>` : ''}</div><button data-act="${f.status === 'pending' ? 'towait' : 'show'}" data-id="${f.id}">${f.status === 'pending' ? 'Decide' : 'See it'}</button></div>`;
+  return `<div class="board" role="group" aria-label="Overview">${[['todo', 'Found, not fixed yet'], ['wait', 'Waiting for your yes'], ['done', 'Fixed']].map(([k, t]) => `<button class="b-${k}" data-act="board" data-id="${k}" aria-pressed="${k === at}" ${n[k] || k === at ? '' : 'disabled'}><b>${n[k]}</b><span>${t}</span></button>`).join('')}</div>`
+    + (at === 'todo' ? issueList(l, key, true) + (todo ? '<p class="small mute end">Tap a line to read what it means.</p>' : '')
+      : at === 'wait' ? `<p class="small mute end">The AI prepared these. Nothing changes until you say yes.</p>${wait.map(line).join('')}`
+      : `<p class="small mute end">${done.some(e => e.status) ? 'You can undo each change.' : ''}</p>${done.map(x => x.status ? line(x) : `<div class="issue done">${mark(x.area)}<div class="grow"><b>${esc(x.title)}</b><p class="small mute">No longer found in the last test.</p></div></div>`).join('') || '<p class="mute">Nothing yet.</p>'}`);
+}
+const again = () => `<div class="again"><span class="small mute">${autoText()}</span><button class="plain" data-act="scan" data-id="all" ${busy(P()) || scanning() ? 'disabled' : ''}>Test again</button><button class="plain" data-act="schedule">${autoOn() ? 'Change automatic tests' : 'Test automatically'}</button></div>`;
 function issuesCard(m, n, latest) {
   const d = readScan(m.content); if (!d) return '';
-  const names = d.areas ? ' in ' + d.areas.map(a => AREAS[a]).join(', ') : '';
-  if (!d.total) return `<div class="good" style="margin:0">${d.from === 'tests' ? `No problem found in your changes.<br><span class="small">${esc(d.note || '')}</span>` : `Nothing to solve${esc(names)}.${gained(d)}`}</div>`;
-  const all = d.items.map(x => ({...x, st:issueState(x, d.at)})), left = all.filter(x => x.st.k === 'open'), solved = all.filter(x => x.st.k === 'done').length;
-  const in_ = Object.keys(AREAS).filter(a => all.some(x => x.area === a)), only = latest && in_.includes(S.issArea) ? S.issArea : '', l = only ? all.filter(x => x.area === only) : all;
-  const open = [...l].sort((a, b) => (a.st.k === 'open' ? 0 : 1) - (b.st.k === 'open' ? 0 : 1)), see = S.issAll ? open : open.slice(0, 6), can = aiReady() && !busy(P()) && !scanning();
-  const row = x => `<details class="issue" data-k="is${n}${x.id}"><summary>${mark(x.area)}<span class="grow ${x.st.k === 'open' ? '' : 'mute'}">${esc(x.title)}</span>${x.st.t ? `<span class="badge ${x.st.k === 'done' ? 'approved' : x.st.k === 'fix' ? 'pending' : ''}">${x.st.t}</span>` : sevBadge(x.severity)}</summary><div class="in"><p class="small mute">${AREAS[x.area]}, ${x.severity}${x.file ? ` · <button class="link mono" data-act="file" data-id="${esc(x.file)}">${esc(x.file)}${x.line ? ':' + x.line : ''}</button>` : ''}</p>${x.text ? `<p>${esc(x.text)}</p>` : ''}${x.advice ? `<p><b>What helps:</b> ${esc(x.advice)}</p>` : ''}${x.st.why ? `<p class="mute">${esc(x.st.why)}</p>` : ''}
-    <div class="flags">${x.st.f && x.st.k !== 'open' ? `<button data-act="show" data-id="${x.st.f.id}">Open the fix</button>` : x.st.k === 'open' ? `<button data-act="solve" data-id="${x.id}" ${can ? '' : 'disabled'}>Solve this</button><button class="plain" data-act="putaside" data-id="${x.id}">Not a problem</button>` : x.st.k === 'away' ? `<button data-act="takeback" data-id="${x.id}">Put it back on the list</button>` : ''}</div></div></details>`;
-  const body = `<div class="flags areas">${in_.length > 1 ? in_.map(a => `<button class="tagb" data-act="issarea" data-id="${a}" aria-pressed="${only === a}">${mark(a)}${AREAS[a]} <span class="mute">${all.filter(x => x.area === a).length}</span></button>`).join('') : ''}</div>${see.map(row).join('')}${see.length < open.length ? `<button class="plain" data-act="issall">Show ${open.length - see.length} more</button>` : ''}`;
-  const headline = `<h3>${FOUND[d.from]}</h3><p class="small mute">${plural(d.total, 'issue')}${esc(names)}${solved ? `, ${solved} solved` : ''}</p>${gained(d)}`;
-  if (!latest) return `<details class="found old" data-k="old${n}"><summary>${FOUND[d.from]}: ${plural(d.total, 'issue')}${esc(names)} <span class="mute">${when(d.at)}</span></summary>${body}</details>`;
-  return `<section class="found"><div class="top"><div>${headline}</div>${left.length && !asking() ? `<button class="primary" data-act="solve" data-id="${only || 'all'}" ${can ? '' : 'disabled'}>Solve ${left.length === 1 ? 'it' : only ? 'these' : 'all'}</button>` : ''}</div>${body}</section>`;
+  const names = d.areas ? ' for ' + d.areas.map(a => '\u201c' + AREAS[a] + '\u201d').join(', ') : '';
+  if (!d.total) return `<div class="good" style="margin:0">${d.from === 'tests' ? `Everything still works after your changes.<br><span class="small">${esc(d.note || '')}</span>` : `All good${esc(names)}. Nothing to fix.${gained(d)}`}${latest && d.from !== 'tests' ? again() : ''}</div>`;
+  const l = entries(d.items, d.words, d.at), left = l.filter(e => e.state === 'open'), head = d.from === 'tests' ? 'Your changes broke something' : 'Here is what I found';
+  if (!latest) return `<details class="found old" data-k="old${n}"><summary>${head}: ${things(l.length)}${esc(names)} <span class="mute">${when(d.at)}</span></summary>${l.map(e => issueRow(e, 'is' + n)).join('')}</details>`;
+  const act = !left.length || asking() ? '' : aiReady() ? `<button class="primary" data-act="solve" data-id="${d.areas && d.areas.length === 1 ? d.areas[0] : 'all'}" ${canTalk() ? '' : 'disabled'}>${left.length === 1 ? 'Fix it for me' : 'Fix everything for me'}</button>` : '<button class="primary" data-act="ai">Connect an AI to fix this</button>';
+  return `<section class="found"><div class="top"><div><h3>${head}${esc(names)}</h3><p>${inShort(l)}</p>${gained(d)}</div>${act}</div>${d.from === 'tests' ? issueList(l, 'is' + n) : board(l, 'is' + n) + again()}</section>`;
 }
 const badge = f => `<span class="badge ${f.status}">${LABEL[f.status]}</span>`;
-const AREAS = {security:'Security', seo:'SEO', crawlers:'Crawlers', speed:'Speed', accessibility:'Accessibility', bugs:'Bugs', design:'Look and layout'};
+const AREAS = {security:'Safety', seo:'Found on Google', crawlers:'Search and AI access', speed:'Speed', accessibility:'Easy for everyone', bugs:'Works properly', design:'Look and layout'};
 const readJSON = (k, d) => { try { return JSON.parse(store.get(k)) || d; } catch { return d; } };
 const FLAGS = Object.assign({areas:Object.keys(AREAS), fixes:true, important_only:false, folder:''}, readJSON('acf_flags', {}));
 FLAGS.areas = FLAGS.areas.filter(a => AREAS[a]);
@@ -433,39 +495,56 @@ const PROMPTS = {
     ['Change the look\u2026', 'Change how [page or element] looks: [what you want]. Keep the rest of the style, and check it on a computer and on a phone.'],
     ['Explain my project', 'Explain in plain words what this project does, what its main parts are and what I should know as its owner. Do not propose any changes.']]
 };
-const TESTS = {security:['Security', 'Known holes in packages, secrets in the code, risky code, protection of the site'], seo:['SEO', 'Titles, descriptions, links and how search engines understand the pages'], crawlers:['Crawlers', 'Whether Google and AI crawlers may read the site, robots.txt and sitemap'], speed:['Speed', 'How fast the pages load'], accessibility:['Accessibility', 'Whether everybody can use the pages, also with a screen reader'], bugs:['Does it work', 'Mistakes in the code, broken links and errors in the browser'], design:['Look and layout', 'How the pages hold up on a computer and on a phone']};
+const TESTS = {security:['Safety', 'Can strangers get in, or see what they should not?'], seo:['Found on Google', 'Do search engines understand what you offer?'], crawlers:['Search and AI access', 'May Google and assistants like ChatGPT read your pages?'], speed:['Speed', 'How long do visitors wait?'], accessibility:['Easy for everyone', 'Can people with poor sight or other limits use it?'], bugs:['Works properly', 'Do all pages, links and functions work?'], design:['Look and layout', 'Does it fit on a computer and on a phone?']};
 const readScan = t => { try { return JSON.parse(t); } catch { return null; } };
 const mine = () => readJSON('acf_prompts', []);
-const HOW = {ask:'Ask me first', instant:'Fix straight away', report:'Report only'};
-const HOWTEXT = {ask:'You approve each change before it is applied.', instant:'Changes go into the working copy at once, in chat too. You can undo each one. Nothing is deployed.', report:'The check only writes a report. In chat, you approve each change.'};
+const HOW = {ask:'Ask me first', instant:'Just do it', report:'Only tell me'};
+const HOWTEXT = {ask:'You say yes or no to each change.', instant:'Changes are made at once. You can undo each one, and your live site stays as it is.', report:'You get a list of what could be better. In the chat, you say yes or no to each change.'};
 const how = () => !FLAGS.fixes ? 'report' : S.care && S.care.changes === 'instant' ? 'instant' : 'ask';
-const openIn = k => ((S.care || {}).open || []).filter(i => i.area === k).length;
-const grade = v => v < 50 ? 'bad' : v < 75 ? 'mid' : 'fine';
+const openIn = k => new Set(((S.care || {}).open || []).filter(i => i.area === k).map(i => i.kind || i.id)).size;
+const grade = v => v < 50 ? 'bad' : v < 75 ? 'mid' : 'fine', verdict = v => v < 50 ? 'Needs work' : v < 75 ? 'Could be better' : v < 95 ? 'Good' : 'Very good';
 function testTiles() {
   const s = (S.care || {}).scan, off = busy(P()) || scanning();
-  return `<div class="tiles">${Object.entries(TESTS).map(([k, [n, what]]) => { const v = s && s.scores[k], c = openIn(k); return `<button class="tile" data-act="scan" data-id="${k}" title="${what}" ${off ? 'disabled' : ''}><span class="atag">${mark(k)}${n}</span><span class="score ${v == null ? 'mute' : grade(v)}">${v == null ? 'Not tested' : v + '<small> of 100</small>'}</span><span class="small mute">${c ? plural(c, 'issue') : v == null ? 'Run test' : 'No open issues'}</span></button>`; }).join('')}</div>`;
+  return `<div class="tiles">${Object.entries(TESTS).map(([k, [n, what]]) => { const v = s && s.scores[k], c = openIn(k); return `<button class="tile" data-act="scan" data-id="${k}" ${off ? 'disabled' : ''}><span class="atag">${mark(k)}${n}</span>${v == null ? '' : `<span class="score ${grade(v)}">${verdict(v)}</span>`}<span class="small mute">${v == null ? what : `${v} of 100${c ? ', ' + things(c) + ' to fix' : ''}`}</span></button>`; }).join('')}</div>`;
+}
+const autoKinds = () => { const s = (S.care || {}).schedule; return s ? ['security', 'seo'].filter(k => s[k].every !== 'off') : []; }, autoOn = () => autoKinds().length > 0;
+function autoText() { // in words, when the app tests by itself
+  const s = (S.care || {}).schedule, on = autoKinds(); if (!on.length) return 'You start the tests yourself.';
+  const k = on.reduce((a, b) => s.next[b] < s.next[a] ? b : a), same = on.every(x => s[x].every === s[k].every);
+  return `Tested automatically ${same ? {day:'every day', week:'every week', month:'every month'}[s[k].every] : 'at the times you chose'}. Next: ${new Date(s.next[k] * 1000).toLocaleString([], {weekday:'long', day:'numeric', month:'long', hour:'numeric', minute:'2-digit'})}.`;
+}
+function hero() { // one button for everything
+  const s = (S.care || {}).scan, off = busy(P()) || scanning(), ai = aiReady();
+  return `<div class="hero"><div><h3>${s ? 'Test your project again' : 'Find out how your project is doing'}</h3><p class="mute">One click tests everything: safety, Google, speed, and whether it all works. It usually takes a few minutes.</p></div><button type="button" class="primary big" data-act="scan" data-id="all" ${off ? 'disabled' : ''}>Test my project</button>
+  <div class="auto"><div><b>${autoOn() ? 'Automatic tests are on' : 'Or let it run by itself'}</b><p class="small mute">${autoOn() ? autoText() : 'Every day, week or month. You are told what is new, and nothing changes without your yes.'}</p></div><button type="button" data-act="schedule">${autoOn() ? 'Change' : 'Test automatically'}</button></div>
+  ${s ? '' : `<ol class="how"><li><b>Testing</b> only looks. It changes nothing.</li><li><b>You get a list</b> in simple words, the most important first.</li><li>${ai && FLAGS.auto && how() !== 'report' ? '<b>The AI prepares the fixes.</b> You say yes or no to each one.' : '<b>One click</b> lets the AI fix what you choose.'}</li></ol>`}</div>`;
 }
 function trayHTML() {
-  const card = (g, i, t, x, own) => `<div class="prompt"><button data-act="${/\[[^\]]+\]/.test(x) || own ? 'prompt' : 'ask'}" data-id="${g}:${i}"><span>${esc(t)}</span>${own ? '' : `<span class="small mute">${esc(firstLine(x.replace(/\[([^\]]+)\]/g, '$1')))}</span>`}</button>${own ? `<button class="plain rm" data-act="rmprompt" data-id="${i}" aria-label="Remove prompt ${esc(t)}">Remove</button>` : ''}</div>`;
+  const card = (g, i, t, x, own) => `<div class="prompt"><button data-act="${/\[[^\]]+\]/.test(x) || own ? 'prompt' : 'ask'}" data-id="${g}:${i}"><span>${esc(t)}</span></button>${own ? `<button class="plain rm" data-act="rmprompt" data-id="${i}" aria-label="Remove saved message ${esc(t)}">Remove</button>` : ''}</div>`;
   const own = mine(), ideas = (S.care || {}).ideas || [], off = busy(P()) || scanning();
-  return `<div class="top"><div><h3>Test the project</h3><p class="small mute">${FLAGS.auto && aiReady() ? 'The AI then prepares a fix for what is found, and you approve each one here.' : 'What is found is listed here in the chat.'}</p></div><button type="button" class="primary" data-act="scan" data-id="all" ${off ? 'disabled' : ''}>Run all tests</button></div>${testTiles()}
-  ${ideas.length ? `<h3>Suggested for this project</h3><div class="prompts">${ideas.map((x, i) => card('idea', i, x.title, x.prompt)).join('')}</div>` : ''}
-  ${Object.entries(PROMPTS).map(([h, l], g) => `<h3>${h}</h3><div class="prompts">${l.map(([t, x], i) => card(g, i, t, x)).join('')}</div>`).join('')}
-  ${own.length ? `<h3>Your prompts</h3><div class="prompts">${own.map((x, i) => card('own', i, x, x, true)).join('')}</div>` : ''}
-  <p class="small mute" style="margin-top:12px">These start right away. The ones that end in \u2026 go into the message box first, so you can fill them in. <button type="button" class="link" data-act="saveprompt">Save the message I typed</button></p>
-  <details class="more" data-k="opt"><summary>Options and thorough check</summary>
-  <h3>How to handle changes</h3><div class="flags">${Object.entries(HOW).map(([k, v]) => `<label class="flag"><input type="radio" name="how" value="${k}" ${how() === k ? 'checked' : ''}>${v}</label>`).join('')}</div><p class="small mute" style="margin:6px 0 0">${HOWTEXT[how()]}</p>
-  <h3>Thorough check</h3><p class="small mute" style="margin-bottom:10px">The AI also reads the code itself, looks things up online and writes a report. It takes longer and uses more of your plan.</p><div class="flags">${Object.entries(AREAS).map(([k, v]) => `<label class="flag"><input type="checkbox" data-area="${k}" ${FLAGS.areas.includes(k) ? 'checked' : ''}>${mark(k)}${v}</label>`).join('')}</div><div class="flags" style="margin-top:8px"><label class="flag"><input type="checkbox" data-flag="important_only" ${FLAGS.important_only ? 'checked' : ''}>Important issues only</label></div>
-  <div class="go"><label class="field"><span>Only in this folder</span><input data-flag="folder" value="${esc(FLAGS.folder)}" placeholder="Whole project" autocomplete="off"></label><button type="button" data-act="check" ${FLAGS.areas.length && !off ? '' : 'disabled'}>Run thorough check</button></div></details>`;
+  const G = Object.entries(PROMPTS), group = ([h, l], g) => `<h3>${h}</h3><div class="prompts">${l.map(([t, x], i) => card(g, i, t, x)).join('')}</div>`, tested = !!(S.care || {}).scan;
+  return `${hero()}${tested ? `<h3>How it is doing</h3>${testTiles()}` : `<details class="more" data-k="one"><summary>Test only one thing</summary>${testTiles()}</details>`}
+  ${ideas.length ? `<h3>Ideas for this project</h3><div class="prompts">${ideas.slice(0, 4).map((x, i) => card('idea', i, x.title, x.prompt)).join('')}</div>` : ''}
+  <details class="more" data-k="asks"><summary>More things you can ask for</summary>${ideas.length > 4 ? `<h3>More ideas for this project</h3><div class="prompts">${ideas.slice(4).map((x, i) => card('idea', i + 4, x.title, x.prompt)).join('')}</div>` : ''}${G.map((x, g) => group(x, g)).join('')}<p class="small mute" style="margin-top:12px">A click starts right away. The ones that end in \u2026 go into the message box first, so you can fill them in. <button type="button" class="link" data-act="saveprompt">Save the message I typed</button></p></details>
+  ${own.length ? `<h3>Your saved messages</h3><div class="prompts">${own.map((x, i) => card('own', i, x, x, true)).join('')}</div>` : ''}
+  <details class="more" data-k="opt"><summary>Settings and a closer look</summary>
+  <h3>When the AI wants to change something</h3><div class="flags">${Object.entries(HOW).map(([k, v]) => `<label class="flag"><input type="radio" name="how" value="${k}" ${how() === k ? 'checked' : ''}>${v}</label>`).join('')}</div><p class="small mute" style="margin:6px 0 0">${HOWTEXT[how()]}</p>
+  <h3>A closer look</h3><p class="small mute" style="margin-bottom:10px">The AI goes through your whole project by itself, looks things up online and writes a report. It takes longer and uses more of your AI plan.</p><div class="flags">${Object.entries(AREAS).map(([k, v]) => `<label class="flag"><input type="checkbox" data-area="${k}" ${FLAGS.areas.includes(k) ? 'checked' : ''}>${mark(k)}${v}</label>`).join('')}</div><div class="flags" style="margin-top:8px"><label class="flag"><input type="checkbox" data-flag="important_only" ${FLAGS.important_only ? 'checked' : ''}>Only what is important</label></div>
+  <div class="go"><label class="field"><span>Only this part (a folder)</span><input data-flag="folder" value="${esc(FLAGS.folder)}" placeholder="Whole project" autocomplete="off"></label><button type="button" data-act="check" ${FLAGS.areas.length && !off ? '' : 'disabled'}>Take a closer look</button></div></details>`;
 }
 function tray() { const t = $('#tray'), on = S.tray && !$('#thread .tray'); t.hidden = !on; $('#fullcheck').setAttribute('aria-expanded', !!on); t.innerHTML = on ? trayHTML() : ''; }
 const canAsk = p => !!p && p.status === 'ready' && aiReady();
 function setup(p) { // both steps must be done before the AI can be asked anything
   const ai = aiReady(), code = !!p && p.status === 'ready', bad = !!p && p.status === 'error';
   const step = (done, name, text, act, label, first) => `<li class="need ${done ? 'done' : ''}"><div><b>${name}</b><p class="small mute">${text}</p></div>${done ? '<span class="badge approved">Done</span>' : act ? `<button class="${first ? 'primary' : ''}" data-act="${act}">${label}</button>` : ''}</li>`;
-  return `<div class="empty"><h2>${p ? 'Finish setting up ' + esc(p.name) : 'Two steps before you start'}</h2><p class="mute">You can run checks and ask for changes once both are done.</p><ol class="needs">
-  ${step(ai, 'Connect an AI', ai ? esc(aiName()) : 'Claude, ChatGPT, Gemini or an API key.', 'ai', 'Connect', true)}
-  ${step(code, 'Add a project', code ? esc(p.repo_url) : bad ? esc(p.error || 'The project could not be cloned. Remove it and add it again.') : p ? 'Cloning. This can take a few minutes for a large repository.' : 'From GitHub, a folder on this computer, or an address with an SSH key.', bad ? 'settings' : p ? '' : 'new', bad ? 'Project settings' : 'Add project', ai)}</ol></div>`;
+  return `<div class="empty"><h2>${p ? 'Finish setting up ' + esc(p.name) : 'Two steps before you start'}</h2><p class="mute">After that you can test your project and ask for changes.</p><ol class="needs">
+  ${step(ai, 'Connect an AI', ai ? esc(aiName()) : 'Your Claude, ChatGPT or Gemini account. It explains what is found and makes the fixes.', 'ai', 'Connect', true)}
+  ${step(code, 'Add a project', code ? esc(p.repo_url) : bad ? esc(p.error || 'Your project could not be copied. Remove it and add it again.') : p ? 'Your project is being copied. This can take a few minutes.' : 'From GitHub, or a folder on this computer.', bad ? 'settings' : p ? '' : 'new', bad ? 'Project settings' : 'Add project', ai)}</ol></div>`;
+}
+const QUICK = ['What should I do next?', 'Explain that in simpler words'];
+function testing() { // what is happening now, and how far it is
+  const c = S.care, g = c.progress, v = g && g[1] ? Math.round(100 * g[0] / g[1]) : 0;
+  return `<div class="scan prog"><div class="grow"><p class="working">${esc(c.scanning || 'Running the planned check')}</p>${g ? `<div class="meter" role="progressbar" aria-label="Test" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${v}"><i style="width:${Math.max(4, v)}%"></i></div>` : ''}<p class="small mute">Testing only looks and changes nothing. You can do something else in the meantime.</p></div>${c.scanning && !busy(P()) ? '<button data-act="stopscan">Stop</button>' : ''}</div>`;
 }
 function thread(stick) {
   const p = P(), log = $('#log'), open = new Set([...document.querySelectorAll('#thread details[open]')].map(d => d.dataset.k));
@@ -490,19 +569,20 @@ function thread(stick) {
         h += `<details class="steps" data-k="s${at}" ${open.has('s' + at) ? 'open' : ''}><summary class="${live ? 'working' : ''}">${live ? esc(items.at(-1)) : plural(items.length, 'step')}</summary><ol>${items.map(x => `<li>${esc(x)}</li>`).join('')}</ol></details>`;
       } else if (m.kind === 'error') h += `<div class="failmsg">${esc(m.content)}${/no AI is connected|limit|quota|credit|signed (in|out)|log ?in|authenticat/i.test(m.content) ? '<div style="margin-top:8px"><button data-act="ai">Open AI connection</button></div>' : ''}</div>`;
       else if (m.kind === 'compact') { const [a, ...r] = m.content.split('\n\n'), t = r.join('\n\n'); h += t ? `<details class="steps compacted" data-k="c${i}" ${open.has('c' + i) ? 'open' : ''}><summary>${esc(a)}</summary><div class="small">${md(t)}</div></details>` : `<p class="small mute">${esc(a)}</p>`; }
-      else if (m.kind === 'scan') { const x = readScan(m.content); if (x) h += `<div class="scan"><span class="small">${Object.keys(AREAS).filter(k => k in x.scores).map(k => `${AREAS[k]} <b>${x.scores[k]}</b>${x.before && x.before[k] != null && x.before[k] !== x.scores[k] ? ` <span class="mute">was ${x.before[k]}</span>` : ''}`).join(' · ') || 'No scores yet'}</span><button data-act="tab" data-id="health">${plural(x.found, 'finding')}</button></div>`; }
+      else if (m.kind === 'scan') { const x = readScan(m.content); if (x) h += `<div class="scan"><span class="small">${Object.keys(AREAS).filter(k => k in x.scores).map(k => `${AREAS[k]} <b>${x.scores[k]}</b>${x.before && x.before[k] != null && x.before[k] !== x.scores[k] ? ` <span class="mute">was ${x.before[k]}</span>` : ''}`).join(' · ') || 'No scores yet'}</span><button data-act="tab" data-id="health">See the results</button></div>`; }
       else if (m.kind === 'issues') h += cards(m.ts) + issuesCard(m, i, newest.has(i) && i > moved);
       else if (m.kind === 'branch') h += `<p class="small mute mid">${esc(m.content)}</p>`;
       else if (m.kind === 'stopped') h += '<p class="mute">Stopped.</p>';
       else h += `<div class="ai">${md(m.content)}</div>`;
     }
     if (S.run && S.run.id === p.id && S.run.compact) h += '<p class="mute working">Compacting the conversation</p>';
-    else if (busy(p) && (!M.length || M.at(-1).role === 'user')) h += '<p class="mute working">Starting</p>';
+    else if (busy(p) && (!M.length || M.at(-1).role === 'user')) h += '<p class="mute working">The AI is getting ready</p>';
     h += cards(Infinity) + review();
-    if (scanning() && !busy(p)) h += `<div class="scan"><span class="working">${esc(S.care.scanning || 'Running the scheduled check')}</span>${S.care.scanning ? '<button data-act="stopscan">Stop</button>' : ''}</div>`;
+    if (scanning() && !busy(p)) h += testing();
+    const end = M.at(-1); if (end && end.role !== 'user' && (!end.kind || end.kind === 'msg') && canTalk() && !asking()) h += `<div class="flags quick">${QUICK.map((q, i) => `<button data-act="quick" data-id="${i}">${q}</button>`).join('')}</div>`;
     if (!aiReady() && !busy(p)) h += '<div class="note needai"><span>No AI is connected. Connect one to continue.</span><button class="primary" data-act="ai">Connect an AI</button></div>';
     if (M.length && !checked(p) && !busy(p) && !scanning() && !asking() && M.filter(m => m.role === 'user').length < 2 && !M.some(m => m.kind === 'issues')) h += `<div class="tray">${trayHTML()}</div>`;
-    if (!M.length && !S.fixes.length && !busy(p) && !scanning()) { const w = S.care.brief && S.care.brief.parts.what; h = `<div class="empty"><h2>${esc(p.name)}</h2><p class="mute lead">${w ? esc(firstLine(w)) : 'Test it, fix what is found, and see the result in the preview.'}</p><div class="tray" style="margin-top:20px">${trayHTML()}</div></div>`; }
+    if (!M.length && !S.fixes.length && !busy(p) && !scanning()) { const w = S.care.brief && S.care.brief.parts.what; h = `<div class="empty"><h2>${esc(p.name)}</h2><p class="mute lead">${w ? esc(firstLine(w)) : 'See how your project is doing, and let the AI fix what is wrong.'}</p><div class="tray" style="margin-top:20px">${trayHTML()}</div></div>`; }
   }
   const typing = document.activeElement && document.activeElement.closest('#thread .tray input'); if (typing && h.includes('class="tray"')) return;
   const f = document.activeElement, was = f && f.closest('#thread') && f.dataset.act ? `[data-act="${f.dataset.act}"][data-id="${f.dataset.id || ''}"]` : '';
@@ -621,13 +701,13 @@ const after = s => whole(S.fixes).filter(f => f.status === 'approved' && f.decid
 function testsTab(p) {
   const c = S.care; if (!c) return '<p class="mute">Loading</p>';
   const s = c.scan, off = busy(p) || scanning(), some = c.tools.filter(t => t.on && t.fits && t.for);
-  return `${S.note ? `<div class="note">${esc(S.note)}</div>` : ''}<div class="top"><div><h3>Test the project</h3><p class="small mute">${s ? 'Last tested ' + when(s.created) + (after(s) ? `. ${after(s) === 1 ? 'One fix was' : after(s) + ' fixes were'} approved since, so test again to see the new scores.` : '') : 'Choose one, or run them all.'}</p></div><button class="primary" data-act="scan" data-id="all" ${off ? 'disabled' : ''}>Run all tests</button></div>
-  ${scanning() ? `<div class="scan" style="margin-top:12px"><span class="working">${esc(c.scanning || 'Running the scheduled check')}</span>${c.scanning && !busy(p) ? '<button data-act="stopscan">Stop</button>' : ''}</div>` : ''}
-  <div class="tests">${Object.entries(TESTS).map(([k, [n, what]]) => { const v = s && s.scores[k], i = openIn(k); return `<div class="res">${mark(k)}<span class="grow"><b>${n}</b><br><span class="small mute">${what}</span></span><span class="right">${v == null ? '<span class="small mute">Not tested</span>' : `<b class="score ${grade(v)}">${v}</b><br><span class="small mute">${plural(i, 'issue')}</span>`}</span><button data-act="scan" data-id="${k}" aria-label="Run the test ${n}" ${off ? 'disabled' : ''}>Run</button></div>`; }).join('')}</div>
-  <label class="check"><input type="checkbox" data-flag="auto" ${FLAGS.auto ? 'checked' : ''}><span>Prepare fixes right after a test<br><span class="small mute">The AI works on what was found, on your plan. ${how() === 'instant' ? 'Fixes are applied at once, as you chose.' : 'You approve each fix in the chat.'}</span></span></label>
-  ${s && !s.target ? '<div class="note">Only the code was looked at. Start the preview or set the live address, so that the pages are tested too.</div>' : ''}
-  <p class="small mute">${some.length ? `For this project: ${some.map(t => esc(t.label)).join(', ')}. ` : ''}Tools are downloaded the first time they are needed. <button class="link" data-act="tools">See the tools</button></p>
-  <div class="res"><span class="grow"><b>Thorough check</b><br><span class="small mute">The AI also reads the code itself, looks things up online and writes a report.</span></span><button data-act="check" ${off || !aiReady() ? 'disabled' : ''}>Run</button></div>` + changesTab(p);
+  return `${S.note ? `<div class="note">${esc(S.note)}</div>` : ''}<div class="top"><div><h3>Test my project</h3><p class="small mute">${s ? 'Last tested ' + when(s.created) + (after(s) ? `. ${after(s) === 1 ? 'One fix was' : after(s) + ' fixes were'} made since. Test again to see what got better.` : '') : 'One click tests everything. It only looks and changes nothing.'}</p></div><button class="primary" data-act="scan" data-id="all" ${off ? 'disabled' : ''}>Test my project</button></div>
+  ${scanning() ? `<div style="margin-top:12px">${testing()}</div>` : ''}
+  <div class="tests">${Object.entries(TESTS).map(([k, [n, what]]) => { const v = s && s.scores[k], i = openIn(k); return `<div class="res">${mark(k)}<span class="grow"><b>${n}</b><br><span class="small mute">${what}</span></span><span class="right">${v == null ? '<span class="small mute">Not tested</span>' : `<b class="score ${grade(v)}">${verdict(v)}</b><br><span class="small mute">${v} of 100${i ? ', ' + i + ' to fix' : ''}</span>`}</span><button data-act="scan" data-id="${k}" aria-label="Test ${n}" ${off ? 'disabled' : ''}>Test</button></div>`; }).join('')}</div>
+  <label class="check"><input type="checkbox" data-flag="auto" ${FLAGS.auto ? 'checked' : ''}><span>Prepare fixes right after a test<br><span class="small mute">The AI starts by itself and uses your AI plan. ${how() === 'instant' ? 'Fixes are made at once, as you chose.' : 'You say yes or no to each fix.'}</span></span></label>
+  ${s && !s.target ? '<div class="note">Your pages could not be opened, so only the code was tested. Open the preview once, then test again.</div>' : ''}
+  <p class="small mute">${some.length ? '' : ''}<button class="link" data-act="tools">See what does the testing</button></p>
+  <div class="res"><span class="grow"><b>A closer look</b><br><span class="small mute">The AI goes through your whole project by itself and writes a report. It takes longer.</span></span><button data-act="check" ${off || !aiReady() ? 'disabled' : ''}>Start</button></div>` + changesTab(p);
 }
 /* ---------- files as a tree */
 function tree() {
@@ -645,44 +725,44 @@ function tree() {
 }
 function changesTab(p) {
     const t = S.test, on = S.testing === p.id, n = p.fixes.pending || 0;
-    let h = `<h3 class="sect">Check my changes</h3><p class="mute">Before you deploy: makes sure that the approved fixes broke nothing.</p><label class="check"><input type="checkbox" id="runcode" ${store.get('acf_run_code') === '1' ? 'checked' : ''}><span>Also start the site and run the project\u2019s own tests<br><span class="small mute">This runs the project\u2019s code on this computer.</span></span></label>
-      ${n ? `<div class="note">${fixes(n)} not decided yet. Decide first, or you will need to check again.</div>` : ''}<div class="row"><button data-act="test" ${on ? 'disabled' : ''}>${on ? 'Checking' : t ? 'Check again' : 'Check my changes'}</button></div>`;
+    let h = `<h3 class="sect">Check it still works</h3><p class="mute">After you said yes to fixes: makes sure that they broke nothing. Do this before you put them live.</p><label class="check"><input type="checkbox" id="runcode" ${store.get('acf_run_code') === '1' ? 'checked' : ''}><span>Check more thoroughly<br><span class="small mute">Also starts the project on this computer and runs the tests its makers wrote.</span></span></label>
+      ${n ? `<div class="note">${fixes(n)} not decided yet. Decide first, or you will need to check again.</div>` : ''}<div class="row"><button data-act="test" ${on ? 'disabled' : ''}>${on ? 'Checking' : t ? 'Check again' : 'Check it still works'}</button></div>`;
     if (!t) return h;
-    h += `<div class="${t.ok ? 'good' : 'failmsg'}">${t.ok ? 'Passed.' : 'Failed.'} ${esc(t.summary)}</div>${t.stale ? '<div class="note">The approved fixes changed after this test. Run it again.</div>' : ''}<p class="small mute" style="margin-bottom:10px">${when(t.at)}</p>`;
+    h += `<div class="${t.ok ? 'good' : 'failmsg'}">${t.ok ? 'Everything still works.' : 'Something does not work.'} ${esc(t.summary)}</div>${t.stale ? '<div class="note">You changed something after this. Check again.</div>' : ''}<p class="small mute" style="margin-bottom:10px">${when(t.at)}</p>`;
     const res = (word, cls, text) => `<div class="res"><span class="grow">${text}</span><span class="badge ${cls}">${word}</span></div>`;
     const x = t.syntax || {checked:{}, failed:[], skipped:{}};
-    h += res(x.failed.length ? 'Failed' : 'Passed', x.failed.length ? 'rejected' : 'approved', plural(Object.values(x.checked).reduce((a, b) => a + b, 0), 'file') + ' checked for errors');
+    h += res(x.failed.length ? 'Failed' : 'Passed', x.failed.length ? 'rejected' : 'approved', plural(Object.values(x.checked).reduce((a, b) => a + b, 0), 'file') + ' read for mistakes');
     h += x.failed.map(f => `<div class="failmsg"><span class="mono">${esc(f.file)}</span>${f.changed_by_fix ? ' (changed by an approved fix)' : ''}<br>${esc(f.error)}</div>`).join('') + Object.values(x.skipped || {}).map(v => `<div class="note">${esc(v)}</div>`).join('');
     h += (t.tests || []).map(q => res(cap(esc(q.status)), q.status === 'failed' ? 'rejected' : q.status === 'passed' ? 'approved' : '', esc(q.name)) + (q.status !== 'passed' && q.output ? `<details class="more" data-k="t${esc(q.name)}"><summary class="small">Output</summary><div class="out">${esc(q.output)}</div></details>` : '')).join('');
     const s = t.site;
-    if (s && s.skipped) h += res('Skipped', '', 'Pages not opened. Start the preview, so that they are checked too.');
+    if (s && s.skipped) h += res('Skipped', '', 'Pages not opened. Open the preview, so that they are checked too.');
     if (s && s.pages) { const nb = (s.newly_broken || []).length; h += res(nb ? 'Failed' : 'Passed', nb ? 'rejected' : 'approved', `${plural(s.pages.length, 'page')} opened${s.preview ? ' in the preview' : ''}, ${nb || 'none'} broken`) + `<details class="more" data-k="pages"><summary class="small">Pages</summary><table class="pages"><tr><th>Page</th><th>Status</th><th>Before</th><th>Problem</th></tr>${s.pages.map(g => `<tr><td>${esc(g.path)}</td><td>${esc(g.status)}</td><td>${g.before == null ? 'Unknown' : g.before === 'ok' ? 'Fine' : 'Already broken'}</td><td>${esc(g.problem || 'None')}</td></tr>`).join('')}</table></details>`; }
     return h;
   }
-const TABNAME = {tests:'Tests', health:'Health', fixes:'Fixes', report:'Report', files:'Files', upkeep:'Upkeep', deploy:'Deploy'};
+const TABNAME = {tests:'Tests', health:'Results', fixes:'Fixes', report:'Report', files:'Files', upkeep:'Automatic', deploy:'Go live'};
 const TABS = {
   tests:testsTab,
   health(p) {
     const c = S.care; if (!c) return '<p class="mute">Loading</p>';
     const s = c.scan, on = c.scanning, b = busy(p), ai = aiReady() && !b;
     const card = a => `<div class="alert"><div class="top"><b>${esc(a.title)}</b>${a.kind === 'security' || a.kind === 'check' ? sevBadge(a.severity) : ''}</div><p>${esc(a.text)}</p><p class="small mute">${new Date(a.at * 1000).toLocaleDateString([], {dateStyle:'medium'})}${a.link ? ` · <a href="${esc(a.link)}" target="_blank" rel="noopener noreferrer">Read more</a>` : ''}</p>
-      <div class="flags">${a.act ? `<button data-act="alerttool" data-id="${a.id}">${a.act.version ? 'Update' : 'Switch'}</button>` : a.ask ? `<button class="${a.kind === 'security' ? 'primary' : ''}" data-act="alertai" data-id="${a.id}" ${ai ? '' : 'disabled'}>${a.kind === 'security' ? 'Fix with AI' : 'Ask what it means here'}</button>` : ''}<button data-act="alertclose" data-id="${a.id}">Dismiss</button></div></div>`;
+      <div class="flags">${a.act ? `<button data-act="alerttool" data-id="${a.id}">${a.act.version ? 'Update' : 'Switch'}</button>` : a.ask ? `<button class="${a.kind === 'security' ? 'primary' : ''}" data-act="alertai" data-id="${a.id}" ${ai ? '' : 'disabled'}>${a.kind === 'security' ? 'Fix this for me' : 'What does this mean for me?'}</button>` : ''}<button data-act="alertclose" data-id="${a.id}">Dismiss</button></div></div>`;
     const now = c.alerts.filter(urgent), later = c.alerts.filter(a => !urgent(a));
     let h = now.length ? `<h3>Needs attention</h3>${now.map(card).join('')}` : '';
-    h += `<h3 class="${h ? 'sect' : ''}">Scores</h3>`;
-    if (s) h += `<div class="scores">${Object.keys(AREAS).filter(k => k in s.scores).map(k => { const v = s.scores[k], d = s.before && k in s.before ? v - s.before[k] : 0; return `${tag(k)}<span class="meter"><i class="${v < 50 ? 'full' : v < 75 ? 'warn' : ''}" style="width:${v}%"></i></span><span class="mute">${v}${d ? ` (${d > 0 ? '+' : '−'}${Math.abs(d)})` : ''}</span>`; }).join('')}</div><p class="small mute">Approximate, out of 100. ${when(s.created)}. ${!s.target ? 'Only the code was looked at.' : s.target.live ? 'Pages checked at ' + esc(s.target.address) + '.' : 'Pages checked in the preview, where speed is often lower than on the live site.'}</p>`;
+    h += `<h3 class="${h ? 'sect' : ''}">How your project is doing</h3>`;
+    if (s) h += `<div class="scores">${Object.keys(AREAS).filter(k => k in s.scores).map(k => { const v = s.scores[k], d = s.before && k in s.before ? v - s.before[k] : 0; return `${tag(k)}<span class="meter"><i class="${v < 50 ? 'full' : v < 75 ? 'warn' : ''}" style="width:${v}%"></i></span><span class="mute">${verdict(v)}, ${v}${d ? ` (${d > 0 ? '+' : '−'}${Math.abs(d)})` : ''}</span>`; }).join('')}</div><p class="small mute">A rough guide, out of 100. Tested ${when(s.created)}. ${!s.target ? 'Only the code was tested.' : s.target.live ? 'The pages were opened at ' + esc(s.target.address) + '.' : 'The pages were opened in the preview, which is often slower than the live site.'}</p>`;
     else h += '<p class="mute">Nothing has been tested yet.</p>';
-    if (s && !s.target) h += '<div class="note">Start the preview or set the live address, so that SEO, speed and layout can be checked too.</div>';
-    h += on ? `<p class="working" style="margin:12px 0">${esc(on)}</p>${b ? '' : '<button data-act="stopscan">Stop</button>'}` : `<div class="flags" style="margin-top:12px"><button data-act="scan" data-id="all" ${b ? 'disabled' : ''}>Run all tests${s ? ' again' : ''}</button></div>`;
+    if (s && !s.target) h += '<div class="note">Your pages could not be opened. Open the preview once, then test again, so that Google, speed and layout are tested too.</div>';
+    h += on ? `<p class="working" style="margin:12px 0">${esc(on)}</p>${b ? '' : '<button data-act="stopscan">Stop</button>'}` : `<div class="flags" style="margin-top:12px"><button data-act="scan" data-id="all" ${b ? 'disabled' : ''}>Test my project${s ? ' again' : ''}</button></div>`;
     const off = s ? Object.entries(s.tools).filter(([k, v]) => !v.ok && (c.tools.find(t => t.id === k) || {}).fits !== false) : [];
-    if (off.length) h += `<details class="more" data-k="off"><summary class="small">${plural(off.length, 'tool')} did not run</summary>${off.map(([k, v]) => `<p class="small mute">${esc((c.tools.find(t => t.id === k) || {}).label || k)}: ${esc(v.note)}</p>`).join('')}</details>`;
-    if (s && s.gone && s.gone.length) h += `<details class="more" data-k="gone"><summary class="small">${plural(s.gone.length, 'finding')} gone since the check before</summary>${s.gone.map(t => `<p class="small mute">${esc(t)}</p>`).join('')}</details>`;
+    if (off.length) h += `<details class="more" data-k="off"><summary class="small">For a developer: ${plural(off.length, 'test')} did not run</summary>${off.map(([k, v]) => `<p class="small mute">${esc((c.tools.find(t => t.id === k) || {}).label || k)}: ${esc(v.note)}</p>`).join('')}</details>`;
+    if (s && s.gone && s.gone.length) h += `<details class="more" data-k="gone"><summary class="small">${things(s.gone.length)} solved since the test before</summary>${s.gone.map(t => `<p class="small mute">${esc(t)}</p>`).join('')}</details>`;
     if (s) for (const [k, name] of Object.entries(AREAS)) {
-      const l = s.findings.filter(f => f.area === k); if (!l.length) continue;
-      const all = (S.allFind || {})[k], see = all ? l : l.slice(0, 6), fresh = new Set(s.new || []);
-      h += `<div class="top sect"><h3 class="atag">${mark(k)}${name} <span class="mute">${l.length}</span></h3><button data-act="solve" data-id="${k}" ${ai ? '' : 'disabled'}>Solve these</button></div>` + see.map(f => `<details class="issue" data-k="f${f.key}"><summary><span class="grow">${esc(f.title)}</span>${fresh.has(f.key) ? '<span class="badge approved">New</span>' : ''}${sevBadge(f.severity)}</summary><div class="in">${f.file ? `<p class="small"><button class="link mono" data-act="file" data-id="${esc(f.file)}">${esc(f.file)}${f.line ? ':' + f.line : ''}</button></p>` : f.where.length ? `<p class="small mute">${f.where.slice(0, 5).map(esc).join(', ')}${f.where.length > 5 ? ` and ${f.where.length - 5} more` : ''}</p>` : ''}${f.detail ? `<p>${esc(f.detail)}</p>` : ''}${f.fix ? `<p><b>Suggestion:</b> ${esc(f.fix)}</p>` : ''}<button data-act="solve" data-id="${f.key}" ${ai ? '' : 'disabled'}>Solve this</button></div></details>`).join('') + (see.length < l.length ? `<button class="plain" data-act="allfind" data-id="${k}">Show ${l.length - see.length} more</button>` : '');
+      const l = entries(s.findings.filter(f => f.area === k).map(f => ({...f, id:f.key, text:f.detail, advice:f.fix})), c.words, s.created).sort((a, b) => (a.state === 'open' ? 0 : 1) - (b.state === 'open' ? 0 : 1) || rank(a.sev) - rank(b.sev)); if (!l.length) continue;
+      const left = l.filter(e => e.state === 'open').length;
+      h += `<div class="top sect"><h3 class="atag">${mark(k)}${name}</h3>${left ? `<button data-act="solve" data-id="${k}" ${ai ? '' : 'disabled'}>${left === 1 ? 'Fix it for me' : 'Fix these for me'}</button>` : ''}</div>` + l.map(e => issueRow(e, 'f' + k).replace('</span></summary>', '</span></summary>').replace('</summary>', e.state === 'open' ? sevBadge(e.sev) + '</summary>' : '</summary>')).join('');
     }
-    if (later.length) h += `<details class="issue sect" data-k="news"><summary><b class="grow">News and tool suggestions</b><span class="mute">${later.length}</span></summary><div class="in">${later.map(card).join('')}</div></details>`;
+    if (later.length) h += `<details class="issue sect" data-k="news"><summary><b class="grow">News for this project</b><span class="mute">${later.length}</span></summary><div class="in">${later.map(card).join('')}</div></details>`;
     for (const w of Object.values(c.web)) {
       const t = w.totals.now, was = w.totals.before, table = (l, a, f) => l.length ? `<table class="pages"><tr><th>${a}</th>${f.map(x => `<th>${x[0]}</th>`).join('')}</tr>${l.map(r => `<tr><td>${esc(r.name)}</td>${f.map(x => `<td>${r[x[1]] ?? ''}</td>`).join('')}</tr>`).join('')}</table>` : '';
       h += `<h3 class="sect">Search data: ${esc(w.from)}</h3>${t ? `<p>${t.clicks} clicks, shown ${t.shown} times${t.position ? ', average position ' + t.position : ''} in 28 days. Before that: ${was.clicks} clicks, shown ${was.shown} times.</p>` : ''}${w.totals.ai ? `<p>Shown ${w.totals.ai.shown} times in Google\u2019s AI answers.</p>` : ''}<p class="small mute">${when(w.at)}</p>${table(w.queries, 'Search', [['Clicks', 'clicks'], ['Shown', 'shown'], ['Position', 'position']])}${table(w.links, 'Links from or to', [['Links', 'links']])}${w.visits ? table(w.visits.channels, 'Visitors from', [['Visits', 'sessions'], ['Engaged %', 'engaged']]) : ''}`;
@@ -691,51 +771,180 @@ const TABS = {
   },
   fixes(p) {
     const order = {pending:0, conflict:1, approved:2, rejected:3}, old = S.fixes.filter(f => !info(f).cause).length;
-    if (!S.fixes.length) return '<h3>No fixes yet</h3><p class="mute">Fixes appear here and in the chat after a test.</p>';
-    return `${old && aiReady() ? `<div class="note needai"><span>${old === 1 ? 'One fix has' : old + ' fixes have'} no explanation in plain words yet.</span><button data-act="explain" ${busy(p) ? 'disabled' : ''}>Explain</button></div>` : ''}` + byWeight(S.fixes).sort((a, b) => order[a.status] - order[b.status]).map(f => `<article class="fix" id="fix${f.id}"><div class="top">${fixHead(f)}${badge(f)}</div><div class="fxb">${fixBody(f)}</div><div class="acts">${fixActs(f)}</div></article>`).join('');
+    if (!S.fixes.length) return '<h3>No fixes yet</h3><p class="mute">They appear here and in the chat after a test.</p>';
+    return `${old && aiReady() ? `<div class="note needai"><span>${old === 1 ? 'One fix has' : old + ' fixes have'} no simple explanation yet.</span><button data-act="explain" ${busy(p) ? 'disabled' : ''}>Explain</button></div>` : ''}` + byWeight(S.fixes).sort((a, b) => order[a.status] - order[b.status]).map(f => `<article class="fix" id="fix${f.id}"><div class="top">${fixHead(f)}${badge(f)}</div><div class="fxb">${fixBody(f)}</div><div class="acts">${fixActs(f)}</div></article>`).join('');
   },
   report() {
-    const r = S.report; if (!r) return '<h3>No report yet</h3><p class="mute">The thorough check writes one.</p>';
+    const r = S.report; if (!r) return '<h3>No report yet</h3><p class="mute">A closer look writes one.</p>';
     const sev = ['high', 'medium', 'low'];
     return `<p>${esc(r.summary)}</p><p class="small mute" style="margin-top:6px">${when(r.created)}</p><div class="scores">${Object.entries(r.scores).map(([k, v]) => `${tag(k) || esc(k)}<span class="meter"><i style="width:${Math.max(0, Math.min(10, +v)) * 10}%"></i></span><span class="mute">${esc(v)}/10</span>`).join('')}</div>
-    <h3 style="margin-bottom:8px">${plural(r.issues.length, 'issue')}</h3>${sev.flatMap(s => r.issues.filter(i => i.severity === s)).map(i => {
+    <h3 style="margin-bottom:8px">${things(r.issues.length)} found</h3>${sev.flatMap(s => r.issues.filter(i => i.severity === s)).map(i => {
       const fx = i.fix_id && S.fixes.find(f => f.id === i.fix_id);
-      return `<details class="issue" data-k="i${esc(i.title)}"><summary>${mark(i.area)}<span class="grow">${esc(i.title)}</span><span class="badge ${i.severity}">${cap(i.severity)}</span></summary><div class="in"><p class="small mute">${esc(AREAS[i.area] || i.area)}${i.file ? ` · <button class="link mono" data-act="file" data-id="${esc(i.file)}">${esc(i.file)}${i.line ? ':' + i.line : ''}</button>` : ''}</p><p>${esc(i.problem)}</p><p><b>Suggestion:</b> ${esc(i.suggestion)}</p>${fx ? `<button data-act="show" data-id="${fx.id}">Open fix</button> ${badge(fx)}` : i.needs_owner ? '<p class="mute">This one needs your decision, so no fix was proposed.</p>' : ''}</div></details>`; }).join('')}
-    ${r.not_checked ? `<div class="note">Could not be checked from the code: ${esc(r.not_checked)}</div>` : ''}`;
+      return `<details class="issue" data-k="i${esc(i.title)}"><summary>${mark(i.area)}<span class="grow">${esc(i.title)}</span>${sevBadge(i.severity)}</summary><div class="in"><p>${esc(i.problem)}</p>${fx ? `<button data-act="show" data-id="${fx.id}">See the fix</button> ${badge(fx)}` : i.needs_owner ? '<p class="mute">This one needs your decision, so there is no fix yet. Tell the AI in the chat what you want.</p>' : ''}<details class="more" data-k="r${esc(i.title)}"><summary class="small">For a developer</summary><p class="small">${i.file ? `<button class="link mono" data-act="file" data-id="${esc(i.file)}">${esc(i.file)}${i.line ? ':' + i.line : ''}</button><br>` : ''}${esc(i.suggestion)}</p></details></div></details>`; }).join('')}
+    ${r.not_checked ? `<div class="note">Could not be checked from here: ${esc(r.not_checked)}</div>` : ''}`;
   },
   files() {
     if (!S.files) return '<p class="mute">No files to show.</p>';
     if (S.file) return `<button data-act="nofile">Back to all files</button><div class="viewer"><h3 class="mono">${esc(S.file)}</h3>${S.fileErr ? `<p style="padding:10px 12px">${esc(S.fileErr)}</p>` : rows(S.fileText.replace(/\r?\n$/, '').split(/\r?\n/).map((t, i) => ['', i + 1, '', t]))}</div>`;
-    return `<label class="field" style="margin:0 0 10px"><span>Find in ${plural(S.files.total, 'file')}</span><input id="fq" type="search" value="${esc(S.q)}" autocomplete="off"></label><div id="flist" class="ftree">${tree()}</div><p class="small mute" style="margin-top:12px">This is the app\u2019s copy, with approved fixes in it. Files that hold secrets are left out.</p>`;
+    return `<label class="field" style="margin:0 0 10px"><span>Find in ${plural(S.files.total, 'file')}</span><input id="fq" type="search" value="${esc(S.q)}" autocomplete="off"></label><div id="flist" class="ftree">${tree()}</div><p class="small mute" style="margin-top:12px">This is the app\u2019s own copy, with the fixes you said yes to. Files with passwords are left out.</p>`;
   },
   upkeep() {
     const c = S.care; if (!c) return '<p class="mute">Loading</p>';
     const sc = c.schedule, line = (name, val, act, label) => `<div class="res"><span class="grow"><b>${name}</b><br><span class="small mute">${val}</span></span><button data-act="${act}">${label}</button></div>`;
     const plan = k => sc[k].every === 'off' ? 'off' : `${EVERY[sc[k].every].toLowerCase()}, next ${when(sc.next[k])}`, sv = c.online.services.filter(x => x.key_set).map(x => x.label), use = c.tools.filter(t => t.on && t.fits);
-    return `<h3>How this project is looked after</h3>
-    ${line('Schedule', `Security ${plan('security')}<br>SEO ${plan('seo')}<br>News ${sc.news ? 'daily' : 'off'}`, 'schedule', 'Change')}
+    return `<h3>What happens by itself</h3><p class="small mute">The app can test your project regularly and tell you what is new. Nothing goes live by itself.</p>
+    ${line('Regular tests', `Safety: ${plan('security')}<br>Google and pages: ${plan('seo')}<br>News: ${sc.news ? 'every day' : 'off'}`, 'schedule', 'Change')}
     ${line('Internet', !c.online.on ? 'Off' : `The AI looks things up online${sv.length ? ', also through ' + esc(sv.join(', ')) : ''}${c.online.words.length ? `<br>Watched searches: ${esc(c.online.words.join(', '))}` : ''}`, 'online', 'Change')}
-    ${line('Live address', c.site ? esc(c.site) : 'Not set, so only the code and the preview are tested', 'site', c.site ? 'Change' : 'Set')}
-    ${line('Search data', [c.keys.google && 'Google', c.keys.bing && 'Bing', c.web.file && 'Imported file'].filter(Boolean).join(', ') || 'Not connected', 'webdata', Object.keys(c.web).length ? 'Change' : 'Connect')}
-    ${line('Checking tools', `${use.length} fit this project: ${use.map(t => esc(t.label)).join(', ')}`, 'tools', 'Change')}
+    ${line('Address of your live site', c.site ? esc(c.site) : 'Not set. With it, the real site is tested as visitors see it', 'site', c.site ? 'Change' : 'Set')}
+    ${line('Numbers from Google', [c.keys.google && 'Google', c.keys.bing && 'Bing', c.web.file && 'Imported file'].filter(Boolean).join(', ') || 'Not connected', 'webdata', Object.keys(c.web).length ? 'Change' : 'Connect')}
+    ${line('What does the testing', `${use.length} fit this project: ${use.map(t => esc(t.label)).join(', ')}`, 'tools', 'Change')}
     ${line('What the AI knows', c.brief ? `Saved ${when(c.brief.at)}` : 'Nothing saved yet', 'brief', 'Open')}`;
   },
   deploy(p) {
-    const d = p.deploy, none = !d.protocol, n = p.fixes.pending || 0, on = S.deploying === p.id, ok = passed(p), L = p.last_deploy, local = d.protocol === 'local';
+    const t = partOf(p), back = t !== p, d = t.deploy, none = !d.protocol, n = p.fixes.pending || 0, on = S.deploying === p.id, ok = passed(p), L = t.last_deploy, D = S.dep && S.dep.pid === p.id && S.dep.part === (back ? 'back' : '') ? S.dep : null, local = d.protocol === 'local';
     const where = local ? 'this computer' : esc(d.host);
-    let h = none ? '<h3>Not set up yet</h3><p class="mute">Press Deploy to say where the project goes.</p>' : `<dl class="facts"><dt>Where</dt><dd>${where}${local ? '' : ':' + esc(d.port)}</dd>${local ? '' : `<dt>Protocol</dt><dd>${esc(d.protocol.toUpperCase())}</dd><dt>User</dt><dd>${esc(d.user)}</dd>`}<dt>Folder</dt><dd class="mono">${esc(d.remote_dir)}</dd>${p.host_key ? `<dt>Server key</dt><dd class="mono">${esc(p.host_key)}</dd>` : ''}</dl>`;
+    let h = depParts(p, on) + (none ? `<h3>Not set up yet</h3><p class="mute">Press Put it live to say where the ${back ? 'backend, the part that works behind the pages,' : backOn(p) ? 'website' : 'project'} goes. You need the login your web host gave you.</p>` : `<dl class="facts"><dt>Where</dt><dd>${where}${local ? '' : ':' + esc(d.port)}</dd>${local ? '' : `<dt>Protocol</dt><dd>${esc(d.protocol.toUpperCase())}</dd><dt>User</dt><dd>${esc(d.user)}</dd>`}<dt>Folder</dt><dd class="mono">${esc(d.remote_dir)}</dd>${t.host_key ? `<dt>Server key</dt><dd class="mono">${esc(t.host_key)}</dd>` : ''}</dl>`);
     if (d.protocol === 'ftp') h += '<div class="note">FTP sends your password unencrypted. Use SFTP or FTPS if the server supports it.</div>';
     if (d.protocol === 'ftps' && !d.verify_tls) h += '<div class="note">The server\u2019s certificate is not checked, so someone on the network could pose as the server.</div>';
-    if (p.needs_deploy_secret) h += `<form data-form="secret"><h3>Server login needed</h3><p class="mute">It is kept in memory only, so you enter it again after a restart.</p>${field('Password', 'deploy_password', '', 'password')}${d.protocol === 'sftp' ? area('Or a private key', 'deploy_key') + field('Key passphrase', 'deploy_key_passphrase', '', 'password') : ''}<p class="err"></p><button style="margin-top:12px">Save for this session</button></form>`;
-    if (!none) h += `<div class="flags" style="margin-top:12px"><button data-act="target" ${on ? 'disabled' : ''}>Change deploy details</button>${local || p.needs_deploy_secret ? '' : '<button class="plain" data-act="forget">Forget server login</button>'}</div>`;
-    if (n) h += `<div class="note">${fixes(n)} not decided yet and won\u2019t be included.</div>`;
-    if (!ok) h += `<div class="note">${!p.test ? 'The tests have not been run.' : p.test.stale ? 'The approved fixes changed after the last test.' : 'The last test failed.'} <button class="link" data-act="test">Check my changes</button></div>`;
-    const text = `${ok ? '' : 'The tests have not passed. '}Upload the project${p.branch ? ` (branch ${esc(p.branch)})` : ''} to <code>${esc(d.remote_dir)}</code> on ${where}? Files with the same names are replaced.`;
-    h += `<div class="sect">${on ? '<button disabled>Uploading</button>' : ask2('deploy', text, ok ? 'Upload now' : 'Upload anyway', 'deploy') || `<button class="${ok ? 'primary' : ''}" data-act="${none ? 'target' : 'confirm'}" data-id="deploy" ${p.needs_deploy_secret || busy(p) ? 'disabled' : ''}>${ok ? 'Deploy' : 'Deploy without passing tests'}</button>`}</div>`;
-    if (L && !on) h += `<h3 class="sect">Last deploy</h3><div class="${L.ok ? 'good' : 'failmsg'}">${L.ok ? `${plural(L.uploaded, 'file')} uploaded.` : `Not complete: ${L.uploaded} of ${plural(L.total, 'file')} uploaded.`}</div>${(L.errors || []).map(e => `<div class="failmsg">${esc(e)}</div>`).join('')}${(L.warnings || []).map(e => `<div class="note">${esc(e)}</div>`).join('')}<p class="small mute">${when(L.at)}</p>`;
+    if (t.needs_deploy_secret) h += `<form data-form="secret"><h3>Server login needed</h3><p class="mute">It is kept in memory only, so you enter it again after a restart.</p>${field('Password', 'deploy_password', '', 'password')}${d.protocol === 'sftp' ? area('Or a private key', 'deploy_key') + field('Key passphrase', 'deploy_key_passphrase', '', 'password') : ''}<p class="err"></p><button style="margin-top:12px">Save for this session</button></form>`;
+    if (!none) h += `<div class="flags" style="margin-top:12px"><button data-act="target" ${on ? 'disabled' : ''}>Change where it goes</button>${local || t.needs_deploy_secret ? '' : '<button class="plain" data-act="forget">Forget server login</button>'}</div>`;
+    if (n) h += `<div class="note">${fixes(n)} still ${n === 1 ? 'waits' : 'wait'} for your yes or no and won\u2019t be included.</div>`;
+    if (!ok) h += `<div class="note">${!p.test ? 'You have not checked yet whether it still works.' : p.test.stale ? 'You changed something after the last check.' : 'The last check found something that does not work.'} <button class="link" data-act="test">Check it still works</button></div>`;
+    if (!none) h += depHow(D);
+    h += `<div class="sect">${depNow(p, D, ok) || `<button class="${ok ? 'primary' : ''}" data-act="${none ? 'target' : 'deploy'}" data-id="deploy" ${t.needs_deploy_secret || busy(p) ? 'disabled' : ''}>${ok ? 'Put it live' : 'Put it live without checking'}</button><p class="small mute" style="margin-top:8px">First you see what would change on your live site. Nothing happens until you say yes.</p>`}</div>`;
+    if (L && !on && !(D && D.phase === 'ready')) h += depLast(p, D, L);
+    if (D && D.history.length) h += depHistory(D);
     return h;
   }
 };
+/* ---------- deploy: compare, confirm, upload, undo */
+const DEPBUSY = ['preparing', 'sending', 'running', 'checking', 'undoing'];
+const bytes = n => n < 1000 ? n + ' bytes' : n < 1e6 ? Math.round(n / 1000) + ' kB' : (n / 1e6).toFixed(1) + ' MB';
+const names = (l, n = l.length) => `<ul class="plain mono small">${l.map(f => `<li>${esc(f)}</li>`).join('')}${n > l.length ? `<li>and ${n - l.length} more</li>` : ''}</ul>`;
+const fold = (k, head, body) => `<details class="issue" data-k="${k}"><summary><span class="grow">${head}</span></summary><div class="in">${body}</div></details>`;
+function depParts(p, on) { // a website and a program on a server, each with a place of its own
+  const b = p.back; if (!b) return '';
+  if (b.off) return `<p class="small mute" style="margin-bottom:12px">The backend in <code>${esc(b.dir)}</code> is not put live from here. <button class="link" data-act="depback" data-id="on">Put it live as well</button></p>`;
+  const one = (id, name, where, t) => `<button role="radio" class="flag ${S.part === id ? 'on' : ''}" aria-checked="${S.part === id}" data-act="deppart" data-id="${id}" ${on ? 'disabled' : ''}><span><b>${name}</b><br><span class="small mute">${where === '.' ? 'the project\u2019s main folder' : esc(where)}, ${!t.deploy.protocol ? 'not set up' : !t.last_deploy ? 'not live yet' : t.last_deploy.ok ? 'live since ' + when(t.last_deploy.at) : t.last_deploy.state === 'undone' ? 'last change undone' : 'did not work last time'}</span></span></button>`;
+  return `<div class="parts" role="radiogroup" aria-label="Part of the project">${one('', 'Website', b.front, p)}${one('back', `Backend (${esc(b.name)})`, b.dir, b)}</div><p class="small mute" style="margin:8px 0 14px">Each part goes to its own place and can be undone alone. If the website needs something new from the backend, put the backend live first.${S.part ? ' <button class="link" data-act="depback" data-id="off">Do not put the backend live from here</button>' : ''}</p>`;
+}
+const cmds = l => `<ul class="plain">${l.map(x => `<li style="padding:5px 0">${esc(x.what)}${x.cmd ? `<br><code class="cmd">${esc(x.cmd)}</code>` : ''}${x.why ? `<br><span class="small mute">${esc(x.why)}</span>` : ''}</li>`).join('')}</ul>`;
+const ISAT = {pm2:'pm2', systemd:'a system service', compose:'Docker', passenger:'the hosting panel'};
+function depAfter(a, any) { // what has to happen on the server once the files are there
+  if (!a) return '';
+  let h = '', o = S.depOpt.run;
+  if (a.public) h += `<div class="note"><b>${a.public === 'inside' ? 'This folder is inside the website\u2019s folder.' : 'This folder looks like one that visitors can open.'}</b> ${a.name === 'Laravel' ? 'For Laravel, only its <code>public</code> folder should be open to visitors.' : 'Visitors might then be able to download the program\u2019s code. Better choose a folder outside the public one.'}</div>`;
+  const list = a.steps, name = a.name ? esc(a.name) : 'This program';
+  if (!list.length && !a.lost && !a.note) return h;
+  h += `<h3 class="sect">Then on the server</h3>`;
+  if (a.program) h += `<p>${a.program.names.length ? `Running there now: <b>${a.program.names.map(esc).join(', ')}</b>, started by ${ISAT[a.program.kind]}.` : 'It is run by the hosting panel.'}</p>`;
+  if (a.can) {
+    h += `<p class="small mute">Only what you tick is run, in <code>${esc(a.folder)}</code>. ${a.runs && list.some(x => x.kind === 'restart') ? 'If the new version does not start, the earlier one is put back.' : 'If one of them fails, the earlier files are put back.'}</p>`;
+    h += list.map(x => `${x.kind === 'db' ? '<div class="note">' : ''}<label class="check"><input type="checkbox" data-run="${x.id}" ${o.includes(x.id) ? 'checked' : ''}><span>${esc(x.what)}<br><code class="cmd">${esc(x.cmd)}</code>${x.why ? `<br><span class="small mute">${esc(x.why)}</span>` : ''}${x.kind === 'db' ? `<br>${a.changes.length ? `<b>This version brings ${plural(a.changes.length, 'database change')}.</b> ` : ''}Make a backup of the database first. Undo does not reverse this.` : ''}</span></label>${x.kind === 'db' ? '</div>' : ''}`).join('');
+    if (a.changes.length) h += fold('depdb', plural(a.changes.length, 'database change'), names(a.changes));
+    if (a.lost) h += `<div class="note">No running program was found in this folder, so the app cannot restart it. Start or restart it yourself after the upload, or <button class="link" data-act="depafter">enter the command</button>.</div>`;
+  } else if (list.length || a.runs) h += `<div class="note"><b>${esc(a.why)}</b> The app uploads the files, and these steps are left for you:${cmds([...list.filter(x => x.on || x.kind === 'restart' || a.changes.length), ...(a.runs && !list.some(x => x.kind === 'restart') ? [{what:'Restart the program, so that it uses the new code'}] : [])])}</div>`;
+  if (a.note && !a.own) h += `<div class="note">${esc(a.note)}</div>`;
+  if (a.can && a.runs && o.length && list.some(x => x.kind === 'restart') && !list.some(x => x.kind === 'restart' && o.includes(x.id)) && any) h += '<p class="small mute">Without the restart, the earlier version keeps running.</p>';
+  return h + (a.can ? '<button class="plain" data-act="depafter">Change the commands</button>' : '');
+}
+function depAfterDialog() {
+  const D = S.dep; if (!D) return;
+  const a = D.phase === 'ready' && D.plan.after || D.after || {steps:[]}, own = D.after && D.after.own, of = k => a.steps.filter(x => x.kind === k).map(x => x.cmd);
+  show(`<form data-form="depafter"><h2>Commands on the server</h2><p class="mute">Run after the upload, in the folder of the program. You confirm them each time.</p>
+    <label class="field"><span>First, one command per line</span><textarea name="do" rows="4" spellcheck="false" autocomplete="off" placeholder="npm ci">${esc(own ? own.do.join('\n') : of('do').join('\n'))}</textarea></label>
+    ${field('Database command', 'db', `spellcheck="false" placeholder="Never run unless you tick it" value="${esc(own ? own.db : of('db')[0] || '')}"`)}${field('Restart command', 'restart', `spellcheck="false" placeholder="pm2 restart my-app" value="${esc(own ? own.restart : of('restart')[0] || '')}"`)}
+    ${field('Address that has to answer afterwards', 'check', `spellcheck="false" placeholder="http://127.0.0.1:3000/" value="${esc(own ? own.check : a.check || '')}"`)}<p class="small mute">Opened on the server itself. If it does not answer after the restart, the earlier version is put back.</p><p class="err"></p>
+    <div class="foot">${own ? '<button type="button" data-act="depafterreset">Use what was found</button>' : ''}<button type="button" data-act="dlgclose">Cancel</button><button class="primary">Save</button></div></form>`);
+}
+function depHow(D) {
+  if (!D || !D.how) return '';
+  const w = D.how, what = {files:w.from === '.' ? 'The project\u2019s files as they are' : `The files in <code>${esc(w.from)}</code>, as they are`, build:`The finished site from <code>${esc(w.out)}</code>, made with <code>${esc(w.command)}</code>`, both:`The project\u2019s files, with <code>${esc(w.out)}</code> made by <code>${esc(w.command)}</code>`}[w.mode];
+  return `<div class="res sect"><span class="grow"><b>What is uploaded</b><br>${what}${w.why && !w.own && !D.after ? `<br><span class="small mute">${esc(w.why)}</span>` : ''}</span><button data-act="dephow" ${DEPBUSY.includes(D.phase) ? 'disabled' : ''}>Change</button></div>${D.after && D.phase === 'idle' ? `<div class="res"><span class="grow"><b>Afterwards on the server</b><br><span class="small mute">${D.after.own ? 'Your own commands. ' : ''}${D.after.steps.length ? D.after.steps.filter(x => x.kind !== 'db').map(x => `<code>${esc(x.cmd)}</code>`).join(', ') + '. ' : ''}${D.after.runs && !D.after.own ? 'The program is restarted if the app finds it running. ' : ''}You confirm them each time.</span></span><button data-act="depafter">Change</button></div>` : ''}`;
+}
+function depNow(p, D, ok) { // what is going on right now, or what waits to be confirmed
+  if (!D || D.phase === 'idle') return S.deploying === p.id ? '<p class="working">Starting</p>' : '';
+  if (DEPBUSY.includes(D.phase)) return `<p class="working" role="status">${esc(D.step || 'Starting')}${D.of > 1 ? `, ${D.done} of ${D.of}` : ''}</p>${D.of > 1 ? meter(100 * D.done / D.of, 'Progress') : ''}
+    <p class="small mute" style="margin:8px 0">${{preparing:'Nothing is uploaded yet.', sending:'If something goes wrong, the live site is put back as it was.', running:'The files are there. If the new version does not start, the earlier one is put back.', checking:'The upload is done.', undoing:'The earlier files are put back.'}[D.phase]}</p>${['preparing', 'sending'].includes(D.phase) ? '<button data-act="depstop">Stop</button>' : ''}`;
+  if (D.phase === 'failed') return `<div class="failmsg">${esc(D.error)}</div>${D.log ? fold('deplog', 'What the build said', `<div class="out">${esc(D.log)}</div>`) : ''}<div class="row" style="margin-top:10px">${D.over ? '' : `<button class="primary" data-act="${D.undoing ? 'depundo' : 'deploy'}">${D.undoing ? 'Undo again' : 'Try again'}</button>`}<button data-act="depdrop">Close</button></div>`;
+  if (D.phase === 'asking') return `<h3>Changed since then</h3><p>${D.ask.length === 1 ? 'This file was' : 'These files were'} changed on the live site afterwards. Undo replaces them. A copy is kept.</p>${names(D.ask)}<div class="row" style="margin-top:10px"><button class="primary" data-act="depundo" data-id="force">Undo anyway</button><button data-act="depdrop">Cancel</button></div>`;
+  const q = D.plan, c = q.count, o = S.depOpt, stale = q.built && !o.replace && q.edited.some(e => /\.html?$/.test(e.file)); // the page that stays still needs its old scripts
+  if (stale) o.clean = false;
+  const up = c.new + c.changed + (o.replace ? c.edited : 0), del = o.clean ? c.gone : 0, one = (n, a, b) => n === 1 ? a : b;
+  let h = `<h3>${c.new + c.changed + c.edited ? 'This would change on the live site' : 'The live site is already up to date'}</h3><p>${[c.new && plural(c.new, 'new file'), c.changed && plural(c.changed, 'changed file'), q.same && `${q.same} already the same`].filter(Boolean).join(', ') || (c.edited + c.gone ? '' : 'Nothing to upload.')}${c.new + c.changed ? ` (${bytes(q.bytes)})` : ''}</p>`;
+  if (c.new) h += fold('depnew', plural(c.new, 'new file'), names(q.new, c.new));
+  if (c.changed) h += fold('depchg', plural(c.changed, 'changed file'), names(q.changed, c.changed));
+  if (c.edited) h += `<div class="note"><b>${c.edited === 1 ? 'One file on the live site is' : c.edited + ' files on the live site are'} different from every version in this project.</b> Somebody probably changed ${one(c.edited, 'it', 'them')} there directly, so ${one(c.edited, 'it stays as it is', 'they stay as they are')} unless you decide otherwise.</div>${q.edited.map(e => fold('ed' + esc(e.file), `<span class="mono">${esc(e.file)}</span>`, e.diff ? `<p class="small mute">Red is on the live site now, green is in the project.</p>${diff(e.diff)}` : '<p class="small mute">This file cannot be shown as text.</p>')).join('')}${c.edited > q.edited.length ? `<p class="small mute">and ${c.edited - q.edited.length} more</p>` : ''}
+    <label class="check"><input type="checkbox" data-dep="replace" ${o.replace ? 'checked' : ''}><span>Replace ${one(c.edited, 'it', 'them')} with the project\u2019s version. A copy is kept.</span></label>`;
+  if (stale) h += '<p class="small mute">Until this page is replaced, visitors keep seeing the earlier version of the site.</p>';
+  if (c.gone && !stale) h += `${fold('depgone', `${plural(c.gone, 'file')} from before, no longer needed`, names(q.gone, c.gone))}<label class="check"><input type="checkbox" data-dep="clean" ${o.clean ? 'checked' : ''}><span>Remove ${one(c.gone, 'it', 'them')} from the live site. A copy is kept.</span></label>`;
+  if (q.left.length) h += fold('depleft', `${plural(q.left.length, 'file')} with passwords or keys ${one(q.left.length, 'stays', 'stay')} here`, names(q.left));
+  if (q.missing.length) h += `<div class="note">The finished site may not work fully: ${plural(q.missing.length, 'setting')} the code asks for ${one(q.missing.length, 'has', 'have')} no value: ${q.missing.map(esc).join(', ')}. <button class="link" data-act="dephow">Set ${one(q.missing.length, 'it', 'them')}</button></div>`;
+  if (up + del) h += `<p class="small mute" style="margin:12px 0">A copy of every file that is replaced is kept, so you can undo this.</p>`;
+  h += depAfter(q.after, up + del);
+  const runs = q.after && q.after.can ? o.run.length : 0, put = [up && `Upload ${plural(up, 'file')}`, del && (up ? `remove ${del}` : `Remove ${plural(del, 'file')}`)].filter(Boolean).join(' and ');
+  const say = put ? put + (runs ? `, then run ${plural(runs, 'command')}` : '') : runs ? `Run ${plural(runs, 'command')}` : '';
+  return h + `<div class="row" style="margin-top:12px">${say ? `<button class="${ok ? 'primary' : ''}" data-act="depgo" ${busy(p) ? 'disabled' : ''}>${say}${ok || runs ? '' : ' without passing tests'}</button>` : ''}<button data-act="depdrop">${say ? 'Cancel' : 'Close'}</button></div>`;
+}
+function depUndo(D, id) {
+  if (!D || D.undo !== id || D.phase !== 'idle') return '';
+  const r = D.history.find(x => x.id === id);
+  return `<div style="margin-top:10px">${ask2('undo', `Put the live site back as it was before?${r.again.length ? ` Then these run again on the server: ${r.again.map(c => `<code>${esc(c)}</code>`).join(', ')}.` : ''}${r.db ? ' <b>The database is not changed back.</b>' : ''}`, 'Undo it', 'depundo') || '<button data-act="confirm" data-id="undo">Go back to how it was before</button>'}</div>`;
+}
+function depLast(p, D, L) {
+  const v = L.live, bad = v ? v.broken : [], st = L.state;
+  let h = `<h3 class="sect">Last time it went live</h3><p class="small mute">${when(L.at)}</p>`;
+  const said = (L.ran || []).length ? fold('depran', 'What the server said', L.ran.map(r => `<p style="margin-top:10px">${r.cmd ? `${r.ok ? '' : '<b>Failed:</b> '}<code class="cmd">${esc(r.cmd)}</code>` : `<b>${esc(r.what)}</b>`}</p>${r.out ? `<div class="out">${esc(r.out)}</div>` : ''}`).join('')) : '';
+  if (st === 'undone') return h + `<div class="note">Undone ${when(L.undone)}. The live site is as it was before.</div>`;
+  h += `<div class="${L.ok ? 'good' : 'failmsg'}">${L.ok ? st === 'same' ? said ? 'The commands ran on the server.' : 'The live site was already up to date.' : `${plural(L.uploaded, 'file')} uploaded${L.removed ? `, ${L.removed} removed` : ''}.` : (L.errors || []).map(esc).join('<br>') || 'Not complete.'}</div>`;
+  if (L.exposed) h += `<div class="failmsg"><b>Visitors can download the program\u2019s code:</b> <span class="mono">${esc(L.exposed)}</span> opens for everybody. Use a folder that is not public, or block it on the web server.</div>`;
+  if (L.ok && L.health && L.health.text) h += L.health.ok ? `<p>${esc(L.health.text)}</p>` : `<div class="note">${esc(L.health.text)}</div>`;
+  if ((L.todo || []).length) h += `<div class="note"><b>Still to do on the server.</b> Until then, the earlier version may keep running.${cmds(L.todo)}</div>`;
+  h += said;
+  if (bad.length) h += `<div class="failmsg"><b>${plural(bad.length, 'page')} worked before and ${bad.length === 1 ? 'does' : 'do'} not any more:</b> ${v.pages.filter(x => bad.includes(x.path)).map(x => `${esc(x.path)} (${esc(x.problem)})`).join(', ')}</div>`;
+  else if (v && v.pages.length) { const good = v.pages.filter(x => x.status >= 200 && x.status < 400).length; h += `<p>${good === v.pages.length ? `${plural(good, 'live page')} opened afterwards, all fine.` : `${good} of ${plural(v.pages.length, 'live page')} open. The others did not open before either.`}</p>`; }
+  if (v && v.old) h += '<div class="note">The live address still shows the earlier version. Often a cache needs a few minutes. If it stays like this, check that the folder under Change where it goes is the one the address shows.</div>';
+  if (L.ok && L.id && !v) h += '<p class="small mute">The live pages were not opened, because the live address is not set. <button class="link" data-act="site">Set it</button></p>';
+  return h + (L.warnings || []).map(e => `<div class="note">${esc(e)}</div>`).join('') + depUndo(D, L.id);
+}
+function depHistory(D) {
+  const st = {live:'', partial:'Not complete', undone:'Undone', restored:'Put back'}, L = partOf(P()).last_deploy || {}, last = L.id;
+  return `<h3 class="sect">History</h3>${D.undo === 'elsewhere' ? '<p class="small mute">The newest one went to another place. Set Change where it goes back to that place to undo it.</p>' : ''}${D.history.map(r => `<details class="issue" data-k="dep${r.id}"><summary><span class="grow">${when(r.at)}<br><span class="small mute">${[r.new && r.new + ' new', r.changed && r.changed + ' changed', r.removed && r.removed + ' removed'].filter(Boolean).join(', ')}${r.branch ? `, branch ${esc(r.branch)}` : ''}</span></span>${r.broken.length && r.state === 'live' ? '<span class="badge high">Broke a page</span>' : ''}${st[r.state] ? `<span class="badge ${r.state === 'partial' ? 'high' : ''}">${st[r.state]}</span>` : ''}</summary><div class="in"><p class="small mute">To ${esc(r.where || '')}${r.tested ? ', tests passed' : ', not tested'}</p>${names(r.files, r.new + r.changed + r.removed)}</div></details>${r.id !== last || L.state === 'untouched' ? depUndo(D, r.id) : ''}`).join('')}`;
+}
+let depTimer = 0;
+async function depPoll(quiet) {
+  clearTimeout(depTimer); const p = P(); if (!p || p.status !== 'ready') { S.dep = null; return; }
+  let d; try { d = await api('GET', `/api/projects/${p.id}/deploy${S.part ? '?part=back' : ''}`); } catch { if (S.deploying === p.id) depTimer = setTimeout(depPoll, 3000); return; }
+  if (S.cur === p.id && d.part === S.part) await depSet(p.id, d, quiet);
+}
+async function depSet(pid, d, quiet) {
+  const was = S.dep && S.dep.pid === pid && S.dep.part === d.part ? S.dep : null, now = DEPBUSY.includes(d.phase), ran = was && DEPBUSY.includes(was.phase);
+  if (!d.how && was) { d.how = was.how; d.after = was.after; } // not sent while a deploy is running
+  if (d.phase === 'ready' && !(was && was.phase === 'ready')) { const c = d.plan.count, a = d.plan.after; S.depOpt.run = a && a.can && c.new + c.changed + c.edited + c.gone ? a.steps.filter(x => x.on).map(x => x.id) : []; }
+  d.pid = pid; S.dep = d; if (S.deploying === pid || now) S.deploying = now ? pid : null;
+  if (ran && !now) { // finished: the project's own record of it changed as well
+    const L = d.last || {}; partOf(P()).last_deploy = d.last;
+    if (was.phase === 'preparing') { say(d.phase === 'ready' ? 'Compared. Nothing is uploaded until you confirm.' : 'The comparison did not finish'); if (d.phase === 'idle' && !S.depStop) toast('The project changed in the meantime. Press Put it live to compare again.'); }
+    else { say(was.phase === 'undoing' ? 'The undo has ended' : L.ok ? 'It is live' : 'It could not be put live'); if (L.live && L.live.broken.length && L.state === 'live') toast('A live page stopped working. You can go back to how it was before.'); }
+    S.depStop = false; render(near());
+  } else if (!quiet || !was || JSON.stringify(was) !== JSON.stringify(d)) { if (S.view === 'details' && S.tab === 'deploy') pane(); }
+  clearTimeout(depTimer); if (now) depTimer = setTimeout(depPoll, 600);
+}
+async function depDo(act, body) { const p = P(); S.confirm = null; try { await depSet(p.id, await api('POST', `/api/projects/${p.id}/deploy/${act}`, {part:S.part, ...body})); } catch (e) { toast(e.message); depPoll(); } head(); }
+function depDialog() {
+  const w = S.dep && S.dep.how; if (!w) return;
+  const kinds = {files:['The project\u2019s files', 'As they are, for sites that need no build.'], build:['The finished site', 'The project is built first, and only the result goes up.'], both:['Both', 'The files, together with what the build makes. Used by Laravel and similar.']};
+  const lines = [...w.env.filter(e => e.value !== null).map(e => `${e.name}=${e.value}`), ...w.missing.map(n => n + '=')].join('\n'), sec = w.env.filter(e => e.value === null), hint = w.hint || {}, val = k => esc(w[k] || hint[k] || w.found[k] || '');
+  show(`<form data-form="dephow"><h2>What is uploaded</h2><p class="mute">Found in the project: ${esc(w.found.why || kinds[w.found.mode][0])}</p>
+    <div role="radiogroup" aria-label="What is uploaded" style="margin-top:12px">${Object.entries(kinds).map(([k, [t, d]]) => `<label class="check"><input type="radio" name="mode" value="${k}" ${k === w.mode ? 'checked' : ''}><span>${t}<br><span class="small mute">${d}</span></span></label>`).join('')}</div>
+    <div id="depfrom" ${w.mode === 'build' ? 'hidden' : ''}>${field('Folder in the project', 'from', `value="${esc(w.from)}" spellcheck="false"`)}<p class="small mute">A dot means the whole project.</p></div>
+    <div id="depbuild" ${w.mode === 'files' ? 'hidden' : ''}>${field('Build command', 'command', `list="depcmds" value="${val('command')}" spellcheck="false"`)}<datalist id="depcmds">${(w.scripts || []).map(c => `<option value="${esc(c)}">`).join('')}</datalist>${(w.scripts || []).length > 1 ? `<p class="small mute">In this project: ${w.scripts.map(c => `<button type="button" class="link mono" data-act="depcmd" data-id="${esc(c)}">${esc(c)}</button>`).join(', ')}</p>` : ''}
+    <div class="two">${field('Folder the build makes', 'out', `value="${val('out')}" spellcheck="false"`)}${field('Install command', 'install', `value="${val('install')}" spellcheck="false"`)}</div>
+    <label class="field"><span>Settings for the live site</span><textarea name="env" rows="5" spellcheck="false" autocomplete="off" placeholder="NAME=value">${esc(lines)}</textarea></label><p class="small mute">One per line. Lines without a value are ignored. Values that end up in the pages are saved. Any other is kept only until the app closes.</p>
+    ${sec.map(e => `<label class="check"><input type="checkbox" name="keep_${esc(e.name)}" checked><span>Keep the value entered for <span class="mono">${esc(e.name)}</span></span></label>`).join('')}</div><p class="err"></p>
+    <div class="foot">${w.own ? '<button type="button" data-act="depreset">Use what was found</button>' : ''}<button type="button" data-act="dlgclose">Cancel</button><button class="primary">Save</button></div></form>`);
+}
+
 function pane(force) {
   const p = P(), el = $('#pi'), old = el.querySelector('.body'), see = S.view === 'preview', key = S.cur + S.tab + (S.file || '');
   if (!p || p.status !== 'ready') { el.innerHTML = ''; $('#pv').hidden = true; $('#app').classList.remove('pane', 'pvw', 'big'); return; }
@@ -757,7 +966,7 @@ function pv() {
   const bar = el.querySelector('.pvbar'), msg = el.querySelector('.pvmsg'), fr = el.querySelector('.pvframe'), log = el.querySelector('.pvlog');
   const barKey = v.phase + v.url; if (S.pvBar !== barKey) { S.pvBar = barKey;
     bar.innerHTML = run ? `<form data-form="pvgo" class="row"><input name="path" aria-label="Page address" value="${esc(S.pvPath || '/')}" autocomplete="off" spellcheck="false"></form><button data-act="pvreload">Reload</button><a class="btn" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer">Open in tab</a><button class="plain" data-act="pvset">Settings</button><button class="plain" data-act="pvstop">Stop</button>` : ''; bar.hidden = !run; }
-  const better = byWeight(S.fixes.filter(f => f.status === 'approved')), bx = el.querySelector('.pvfix'), bh = better.length ? `<summary>${plural(better.length, 'improvement')} in this preview</summary><ul>${better.map(f => `<li>${mark(areaOf(f))}<span class="grow">${esc(title(f))}${info(f).help ? `<span class="small mute">${esc(info(f).help)}</span>` : ''}</span>${info(f).page ? `<button data-act="see" data-id="${f.id}">Show</button>` : ''}<button class="plain" data-act="undo" data-id="${f.id}">Undo</button></li>`).join('')}</ul>` : ''; bx.hidden = !bh; if (S.pvFix !== S.cur + bh) { S.pvFix = S.cur + bh; bx.innerHTML = bh; }
+  const better = byWeight(S.fixes.filter(f => f.status === 'approved')), bx = el.querySelector('.pvfix'), bh = better.length ? `<summary>${plural(better.length, 'improvement')} you can see here</summary><ul>${better.map(f => `<li>${mark(areaOf(f))}<span class="grow">${esc(title(f))}${info(f).help ? `<span class="small mute">${esc(info(f).help)}</span>` : ''}</span>${info(f).page ? `<button data-act="see" data-id="${f.id}">Show</button>` : ''}<button class="plain" data-act="undo" data-id="${f.id}">Undo</button></li>`).join('')}</ul>` : ''; bx.hidden = !bh; if (S.pvFix !== S.cur + bh) { S.pvFix = S.cur + bh; bx.innerHTML = bh; }
   const boot = v.docker === 'stopped', pl = v.plan || {};
   const setBtn = '<button data-act="pvset">Settings</button>';
   const ai = aiReady(), aiOn = busy(P()), needs = (v.needs || []).length ? `<p class="small mute">Found: ${esc(v.needs.join(', '))}</p>` : '';
@@ -766,9 +975,9 @@ function pv() {
   const m = !v.phase ? '<p class="working">Looking at the project</p>'
     : run ? (v.status >= 500 ? `<p class="err" style="margin:0">The project runs, but its page answers with an error.</p><div class="flags">${aiOn ? '<p class="working">The AI is working on it</p>' : aiBtn(true)}</div>` : '') + miss
     : busyv ? `<p class="working">${esc(v.step || 'Starting')}</p>${needs}<div class="flags"><button data-act="pvstop">Cancel</button></div>`
-    : v.docker === 'missing' ? '<h3>See the project running here</h3><p class="mute">The preview runs the project in Docker, apart from the rest of this computer. Install Docker, then look again.</p><div class="flags"><a class="btn" href="https://www.docker.com/products/docker-desktop/" target="_blank" rel="noopener noreferrer">Get Docker</a><button data-act="pvlook">Look again</button></div>'
+    : v.docker === 'missing' ? '<h3>See the project running here</h3><p class="mute">To show your project here, a free program called Docker is needed. It keeps your project apart from the rest of this computer. Install it, then look again.</p><div class="flags"><a class="btn" href="https://www.docker.com/products/docker-desktop/" target="_blank" rel="noopener noreferrer">Get Docker</a><button data-act="pvlook">Look again</button></div>'
     : aiOn && (v.phase === 'error' || !pl.command) ? '<h3>Setting up the project</h3><p class="working">The AI is finding out how to run it. Follow it in the chat.</p>'
-    : `<h3>${v.phase === 'error' ? 'The preview is not running' : 'See the project running here'}</h3>${v.error ? `<p class="err">${esc(v.error)}</p>` : ''}${pl.command ? `<p class="mute">Everything it needs is installed in its own container, apart from this computer. Approved fixes show up in it.</p>${needs}` : '<p class="mute">The files alone do not tell how this project starts. The AI can read it, install what it needs and run it.</p>'}<div class="flags">${pl.command ? `<button class="${v.phase === 'error' ? '' : 'primary'}" data-act="pvstart">${boot ? 'Start Docker and run' : v.phase === 'error' ? 'Try again' : 'Run the project'}</button>` : boot ? '<button class="primary" data-act="pvboot">Start Docker</button>' : ''}${v.phase === 'error' || !pl.command ? aiBtn(!!pl.command || !boot) : ''}${setBtn}</div>`;
+    : `<h3>${v.phase === 'error' ? 'The preview is not running' : 'See the project running here'}</h3>${v.error ? `<p class="err">${esc(v.error)}</p>` : ''}${pl.command ? `<p class="mute">It runs apart from the rest of this computer. The fixes you say yes to show up in it.</p>${needs}` : '<p class="mute">The files alone do not tell how this project starts. The AI can read it, install what it needs and run it.</p>'}<div class="flags">${pl.command ? `<button class="${v.phase === 'error' ? '' : 'primary'}" data-act="pvstart">${boot ? 'Start Docker and run' : v.phase === 'error' ? 'Try again' : 'Run the project'}</button>` : boot ? '<button class="primary" data-act="pvboot">Start Docker</button>' : ''}${v.phase === 'error' || !pl.command ? aiBtn(!!pl.command || !boot) : ''}${setBtn}</div>`;
   if (S.pvMsg !== m) { S.pvMsg = m; msg.innerHTML = m; msg.hidden = !m; }
   const key = run ? v.run + v.url : ''; fr.hidden = !run;
   if (S.pvKey !== key) { S.pvKey = key; S.pvRev = v.rev; if (run) pvFrame(); else fr.innerHTML = ''; }
@@ -803,12 +1012,13 @@ function pvSettings() {
 function redrawTray() { const t = $('#thread .tray'); if (t) t.innerHTML = trayHTML(); tray(); }
 function render(stick) { side(); head(); thread(stick); pane(); composer(); }
 function openPane(t) { if (t === 'preview') S.view = 'preview'; else { S.tab = t; S.view = 'details'; } if (t !== 'tests') S.note = ''; S.confirm = null; $('#app').classList.add('pane'); $('#app').classList.remove('side'); pane(); head(); }
-const EMPTY = {health:() => !(S.care && (S.care.scan || S.care.alerts.some(urgent))) && 'Nothing has been tested yet. Start with a test.', fixes:() => !S.fixes.length && 'No fixes yet. Start with a test: the fixes come from what it finds.', report:() => !S.report && 'No report yet. The thorough check writes one, or start with a single test.'};
+const EMPTY = {health:() => !(S.care && (S.care.scan || S.care.alerts.some(urgent))) && 'Nothing has been tested yet. Press Test my project.', fixes:() => !S.fixes.length && 'No fixes yet. Press Test my project: the fixes come from what it finds.', report:() => !S.report && 'No report yet. A closer look writes one. You find it at the end of this page.'};
 
 /* ---------- looking after the project */
 const EVERY = {off:'Off', day:'Every day', week:'Every week', month:'Every month, on the 1st'};
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const sevBadge = s => `<span class="badge ${s === 'critical' ? 'high' : s}">${cap(s)}</span>`;
+const SEVNAME = {critical:'Urgent', high:'Important', medium:'Worth fixing', low:'Small'};
+const sevBadge = s => `<span class="badge ${s === 'critical' ? 'high' : s}">${SEVNAME[s] || cap(s)}</span>`;
 const urgent = a => a.kind !== 'tool' && a.severity !== 'low';
 async function loadCare() { const id = S.cur, p = P(); if (!p || p.status !== 'ready') { S.care = null; return; } const c = await api('GET', `/api/projects/${id}/care`); if (S.cur === id) S.care = c; }
 async function care(act, body = {}) { const id = S.cur, c = await api('POST', `/api/projects/${id}/care/${act}`, body); if (S.cur === id) { S.care = c; if (P()) P().alerts = c.alerts.filter(urgent).length; pane(); head(); composer(); redrawTray(); } }
@@ -832,16 +1042,22 @@ setInterval(async () => { // the tools are working, or something changed by itse
   if (S.view === 'details' && ['health', 'tests', 'upkeep'].includes(S.tab)) pane(); if (!busy(P())) { head(); thread(near()); composer(); }
 }, 2000);
 const pick = (l, n, opts, v) => `<label class="field"><span>${l}</span><select name="${n}">${Object.entries(opts).map(([k, t]) => `<option value="${k}" ${String(k) === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
-function schedDialog() {
+function schedDialog(two) { // one plan for everything; a plan for each kind only for those who want it
   const s = S.care.schedule, hours = Object.fromEntries([...Array(24).keys()].map(h => [h, new Date(2026, 0, 1, h).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})])), days = Object.fromEntries(DAYS.map((d, i) => [i, d]));
-  const one = (k, name, what) => `<h3 class="sect">${name}</h3><p class="small mute">${what}</p><div class="flags"><button type="button" data-act="runsched" data-id="${k}" ${busy(P()) || scanning() ? 'disabled' : ''}>Run it now</button></div><div class="two">${pick('How often', k + '_every', EVERY, s[k].every)}<div data-day="${k}" ${s[k].every === 'week' ? '' : 'hidden'}>${pick('Day', k + '_day', days, s[k].day)}</div></div><div class="two" data-on="${k}" ${s[k].every === 'off' ? 'hidden' : ''}>${pick('Time', k + '_hour', hours, s[k].hour)}${pick('Then', k + '_then', {alert:'Tell me what is new', fix:'Let the AI work on it too'}, s[k].then)}</div>`;
-  show(`<form data-form="sched"><h2>Schedule</h2><p class="mute">Each run goes through the internet: the newest security notices, your live address, search results and advice. The result comes into the chat. It runs while this app is open, a missed one the next time you open it. Nothing is ever deployed by itself.</p>
-  ${one('security', 'Security', 'Packages, secrets, risky code, certificate, domain and site protection.')}${one('seo', 'SEO', 'Pages, crawlers, search position, speed, accessibility and page errors.')}
-  <h3 class="sect">News</h3><label class="check"><input type="checkbox" name="news" ${s.news ? 'checked' : ''}><span>Look for news once a day<br><span class="small mute">New security holes, versions without support, Google Search updates and newer checking tools.</span></span></label>
-  <p class="err"></p><div class="foot"><button type="button" data-act="dlgclose">Cancel</button><button class="primary">Save</button></div></form>`);
+  const then = {alert:'Only tell me', fix:how() === 'instant' ? 'Let the AI fix it, I can undo each change' : 'Let the AI prepare the fixes and ask me'}, on = autoKinds(), of = k => ['every', 'day', 'hour', 'then'].map(x => s[k][x]).join();
+  const {off, ...often} = EVERY, plan = (k, v, opts) => `<div class="three">${pick('How often', k + '_every', opts, v.every)}<div data-day="${k}" ${v.every === 'week' ? '' : 'hidden'}>${pick('Day', k + '_day', days, v.day)}</div><div data-on="${k}" ${v.every === 'off' ? 'hidden' : ''}>${pick('Time', k + '_hour', hours, v.hour)}</div></div><div data-on="${k}" ${v.every === 'off' ? 'hidden' : ''}>${pick('When something new is found', k + '_then', then, v.then)}</div>`;
+  const NAME = {security:['Safety', 'Can strangers get in, or see what they should not? Also called security.'], seo:['Google and pages', 'Can people find your site, is it fast, does everything work? Also called SEO.']};
+  const news = `<label class="check"><input type="checkbox" name="news" ${s.news ? 'checked' : ''}><span>News<br><span class="small mute">Looks once a day for new dangers that concern your project, and for changes at Google.</span></span></label>`;
+  two = two || (on.length === 2 && of('security') !== of('seo'));
+  const v = on.length ? s[on[0]] : {...s.security, every:'week'};
+  show(`<form data-form="sched"><h2>Test automatically</h2><p class="mute">The app tests your project by itself, looks up what is new on the internet and tells you in the chat. Nothing goes live by itself.</p>
+  ${two ? Object.entries(NAME).map(([k, [n, t]]) => `<h3 class="sect">${n}</h3><p class="small mute">${t}</p>${plan(k, s[k], EVERY)}`).join('') + `<h3 class="sect">Also</h3>${news}`
+    : `${plan('all', v, often)}<h3 class="sect">What is looked at</h3>${Object.entries(NAME).map(([k, [n, t]]) => `<label class="check"><input type="checkbox" name="${k}" ${!on.length || on.includes(k) ? 'checked' : ''}><span>${n}<br><span class="small mute">${t}</span></span></label>`).join('')}${news}<p class="small"><button type="button" class="link" data-act="schedtwo">Choose a different time for each</button></p>`}
+  <p class="small mute">It runs while this app is open. If your computer was off, the test runs the next time you open the app.</p>
+  <p class="err"></p><div class="foot">${on.length ? '<button type="button" class="plain" data-act="schedoff">Turn off</button><span class="grow"></span>' : ''}<button type="button" data-act="dlgclose">Cancel</button><button class="primary">${on.length ? 'Save' : 'Turn on'}</button></div></form>`);
 }
 function siteDialog() {
-  show(`<form data-form="site"><h2>Live address</h2><p class="mute">Where visitors find this project. The app opens some pages there and checks a few addresses that should not be public, so use only a site you run. ${(S.care.tools.find(t => t.id === 'observatory') || {}).on ? 'The address also goes to online services that check sites. Mozilla shows its result publicly; you can switch that off under Checking tools.' : ''}</p>${field('Address', 'site', `value="${esc(S.care.site || S.care.guess)}" placeholder="https://www.example.com" spellcheck="false"`)}${!S.care.site && S.care.guess ? '<p class="small mute">Found in the project\u2019s files. Check that it is right.</p>' : ''}<p class="err"></p><div class="foot"><button type="button" data-act="dlgclose">Cancel</button><button class="primary">Save</button></div></form>`);
+  show(`<form data-form="site"><h2>Live address</h2><p class="mute">Where visitors find this project. The app opens some pages there and checks a few addresses that should not be public, so use only a site you run. ${(S.care.tools.find(t => t.id === 'observatory') || {}).on ? 'The address also goes to online services that check sites. Mozilla shows its result publicly; you can switch that off under What does the testing.' : ''}</p>${field('Address', 'site', `value="${esc(S.care.site || S.care.guess)}" placeholder="https://www.example.com" spellcheck="false"`)}${!S.care.site && S.care.guess ? '<p class="small mute">Found in the project\u2019s files. Check that it is right.</p>' : ''}<p class="err"></p><div class="foot"><button type="button" data-act="dlgclose">Cancel</button><button class="primary">Save</button></div></form>`);
 }
 function webDialog() {
   const c = S.care, drop = k => `<button type="button" data-act="webforget" data-id="${k}">Disconnect</button>`;
@@ -855,7 +1071,7 @@ function webDialog() {
 function toolsDialog() {
   const row = t => `<div class="res"><label class="check" style="margin:0;flex:1"><input type="checkbox" data-tool="${t.id}" ${t.on ? 'checked' : ''}><span><b>${esc(t.label)}</b> <span class="small mute">${esc([t.version, t.licence, t.size && t.size + ' MB, downloaded once'].filter(Boolean).join(' · ') || 'Part of this app')}</span><br>${esc(t.does)}<br><span class="small mute">${t.sends ? esc(t.sends) : 'Sends nothing out'}${t.live ? '. Needs the live address' : ''}</span></span></label></div>${t.key_set === false && t.on ? `<form data-form="toolkey" data-id="${t.id}" class="row" style="padding:0 0 10px 25px"><input class="grow" name="key" type="password" autocomplete="new-password" aria-label="Google API key" placeholder="Google API key"><button>Save key</button><p class="err"></p></form>` : ''}`;
   const l = S.care.tools, rest = l.filter(t => !t.fits);
-  show(`<h2>Checking tools</h2><p class="mute">The app looks at the code and picks the open source tools that fit. Each one runs in its own container on this computer, on a copy of the code.</p><h3 class="sect">Used for this project</h3>${l.filter(t => t.fits).map(row).join('')}${rest.length ? `<details class="more" data-k="rest"><summary>${plural(rest.length, 'other tool')}, for ${esc(rest.map(t => t.for).join(', '))}</summary>${rest.map(row).join('')}</details>` : ''}<p class="err" id="toolerr"></p><div class="foot"><button data-act="dlgclose">Close</button></div>`);
+  show(`<h2>What does the testing</h2><p class="mute">The app picks the test programs that fit your project. You do not need to change anything here. They run on this computer, on a copy of your project.</p><h3 class="sect">Used for this project</h3>${l.filter(t => t.fits).map(row).join('')}${rest.length ? `<details class="more" data-k="rest"><summary>${plural(rest.length, 'other tool')}, for ${esc(rest.map(t => t.for).join(', '))}</summary>${rest.map(row).join('')}</details>` : ''}<p class="err" id="toolerr"></p><div class="foot"><button data-act="dlgclose">Close</button></div>`);
 }
 function onlineDialog() {
   const o = S.care.online;
@@ -867,25 +1083,25 @@ function onlineDialog() {
 }
 /* ---------- branches */
 async function branches() {
-  show('<h2>Branches</h2><p class="working">Asking the repository</p>'); let b;
-  try { b = await api('GET', `/api/projects/${S.cur}/branches`); } catch (e) { show(`<h2>Branches</h2><p class="err">${esc(e.message)}</p><div class="foot"><button data-act="dlgclose">Close</button></div>`); return; }
+  show('<h2>Versions of your project</h2><p class="working">Looking for versions</p>'); let b;
+  try { b = await api('GET', `/api/projects/${S.cur}/branches`); } catch (e) { show(`<h2>Versions of your project</h2><p class="err">${esc(e.message)}</p><div class="foot"><button data-act="dlgclose">Close</button></div>`); return; }
   let acc = []; if (b.problem && b.github) try { acc = (await api('GET', '/api/github/accounts')).accounts; } catch {}
   if (!$('#dlg').open) return; S.br = b; const off = busy(P()) || scanning();
-  show(`<h2>Branches</h2><p class="mute">Each branch keeps its own fixes, tests and reports. Switch back and they are there again.</p>
-  <div class="res"><span class="grow"><b>${esc(b.branch || 'No branch')}</b><br><span class="small mute">${b.behind == null ? 'In use' : b.behind ? `In use. ${plural(b.behind, 'newer commit')} in the repository.` : b.problem ? 'In use' : 'In use, and up to date'}</span></span>${b.behind ? `<button class="primary" data-act="brupdate" ${off ? 'disabled' : ''}>Get the newest code</button>` : ''}</div>
-  ${b.behind ? '<p class="small mute">Approved fixes are put into the new code again. One that no longer fits waits for you.</p>' : ''}
-  ${b.problem ? `<div class="note">The repository could not be asked, so this list may be old.${acc.length ? ' It needs your GitHub access again.' : ''}<div class="flags" style="margin-top:8px">${acc.map(a => `<button data-act="brgh" data-id="${esc(a)}">Continue as ${esc(a)}</button>`).join('')}</div></div>` : ''}
+  show(`<h2>Versions of your project</h2><p class="mute">Projects are often kept in several versions side by side. Developers call them branches. If you are not sure, stay on this one. Each version keeps its own fixes and tests.</p>
+  <div class="res"><span class="grow"><b>${esc(b.branch || 'One version')}</b><br><span class="small mute">${b.behind == null ? 'In use' : b.behind ? `In use. ${plural(b.behind, 'newer change')} can be fetched.` : b.problem ? 'In use' : 'In use, and up to date'}</span></span>${b.behind ? `<button class="primary" data-act="brupdate" ${off ? 'disabled' : ''}>Get the newest version</button>` : ''}</div>
+  ${b.behind ? '<p class="small mute">Your fixes are put into it again. One that no longer fits waits for you.</p>' : ''}
+  ${b.problem ? `<div class="note">The list could not be refreshed, so it may be old.${acc.length ? ' It needs your GitHub access again.' : ''}<div class="flags" style="margin-top:8px">${acc.map(a => `<button data-act="brgh" data-id="${esc(a)}">Continue as ${esc(a)}</button>`).join('')}</div></div>` : ''}
   ${off ? '<div class="note">Something is still running. Switch when it has finished.</div>' : ''}
-  <h3 class="sect">Switch to</h3>${b.branches.length > 8 ? '<input class="other" id="brq" type="search" placeholder="Find a branch" aria-label="Find a branch" autocomplete="off">' : ''}<div id="brlist"></div><p class="err"></p><div class="foot"><button data-act="dlgclose">Close</button></div>`); brList();
+  <h3 class="sect">Switch to</h3>${b.branches.length > 8 ? '<input class="other" id="brq" type="search" placeholder="Find a version" aria-label="Find a version" autocomplete="off">' : ''}<div id="brlist"></div><p class="err"></p><div class="foot"><button data-act="dlgclose">Close</button></div>`); brList();
 }
 function brList() {
   const b = S.br, q = ($('#brq') ? $('#brq').value : '').toLowerCase(), l = b.branches.filter(n => n !== b.branch && n.toLowerCase().includes(q)), off = busy(P()) || scanning();
-  $('#brlist').innerHTML = l.slice(0, 60).map(n => `<button class="repo-row" data-act="brpick" data-id="${esc(n)}" ${off ? 'disabled' : ''}><span class="cut">${esc(n)}</span>${b.kept.includes(n) ? '<span class="small mute">Has earlier work</span>' : ''}</button>`).join('') || `<p class="mute">${b.branches.length > 1 ? 'No branch matches.' : 'This repository has no other branch.'}</p>`;
+  $('#brlist').innerHTML = l.slice(0, 60).map(n => `<button class="repo-row" data-act="brpick" data-id="${esc(n)}" ${off ? 'disabled' : ''}><span class="cut">${esc(n)}</span>${b.kept.includes(n) ? '<span class="small mute">Has earlier work</span>' : ''}</button>`).join('') || `<p class="mute">${b.branches.length > 1 ? 'No version matches.' : 'There is no other version.'}</p>`;
 }
 async function brDo(body, b, text) {
   document.querySelectorAll('#dlg button').forEach(x => x.disabled = true); b.lastChild.textContent = text;
-  try { const r = await api('POST', `/api/projects/${S.cur}/branches`, body); $('#dlg').close(); S.file = null; S.dirs = new Set(); S.issArea = ''; S.pvPath = '/'; if (body.branch) S.pv = null; await refresh(true); thread(true); if (r.said) toast(r.said); }
-  catch (e) { document.querySelectorAll('#dlg button').forEach(x => x.disabled = false); b.lastChild.textContent = body.update ? 'Get the newest code' : ''; brList(); $('#dlg .err').textContent = e.message; }
+  try { const r = await api('POST', `/api/projects/${S.cur}/branches`, body); $('#dlg').close(); S.file = null; S.dirs = new Set(); S.pvPath = '/'; if (body.branch) S.pv = null; await refresh(true); thread(true); if (r.said) toast(r.said); }
+  catch (e) { document.querySelectorAll('#dlg button').forEach(x => x.disabled = false); b.lastChild.textContent = body.update ? 'Get the newest version' : ''; brList(); $('#dlg .err').textContent = e.message; }
 }
 function briefDialog() {
   const c = S.care, b = c.brief;
@@ -894,7 +1110,12 @@ function briefDialog() {
 }
 const inBase64 = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => no(new Error('That file could not be read.')); r.readAsDataURL(f); });
 const CARE_FORMS = {
-  sched:f => care('schedule', {...Object.fromEntries(['security', 'seo'].map(k => [k, {every:f[k + '_every'], day:+f[k + '_day'], hour:+f[k + '_hour'], then:f[k + '_then']}])), news:!!f.news}),
+  async sched(f) {
+    const one = 'all_every' in f, of = (k, every) => ({every, day:+f[k + '_day'], hour:+f[k + '_hour'], then:f[k + '_then']});
+    if (one && !f.security && !f.seo) throw new Error('Choose what should be looked at, or press Turn off.');
+    await care('schedule', {...Object.fromEntries(['security', 'seo'].map(k => [k, one ? of('all', f[k] ? f.all_every : 'off') : of(k, f[k + '_every'])])), news:!!f.news});
+    thread();
+  },
   site:f => care('site', {site:f.site}),
   brief:f => care('brief', {parts:f}),
   async online(f) { await care('online', {on:!!f.on, words:f.words}); for (const x of S.care.online.services) if (f[x.id]) await care('online', {[x.id]:f[x.id], try:x.id}); },
@@ -905,7 +1126,7 @@ const CARE_FORMS = {
     if (b.google_key || b.bing_key || b.ga4 !== S.care.ga4) await care('web', b); else if (!has(f.file)) throw new Error('Choose a file or enter a key.');
   },
 };
-Object.assign(S, {allFind:{}});
+
 
 /* ---------- questions from the AI, answered in the message box */
 const asking = () => { const a = S.care && S.care.ask; const wait = a && a.kind === 'start' && innerWidth <= 760 && P().fixes.pending; return a && !wait && !busy(P()) && aiReady() ? a : null; }; // on a phone the fixes that wait come first
@@ -918,7 +1139,7 @@ function askBox() {
   if (el.dataset.id === a.id) return; // keep what was chosen
   el.dataset.id = a.id;
   if (first) { el.innerHTML = `<p class="q">${esc(a.questions[0].question)}</p><div class="picks">${a.questions[0].options.map((o, i) => `<button type="button" class="${i || P().fixes.pending ? '' : 'primary'}" data-act="startpick" data-id="${i}"><span>${esc(o.label)}</span><span class="small">${esc(o.detail)}</span></button>`).join('')}</div>`; return; }
-  el.innerHTML = a.questions.map((x, i) => !x.options.length ? `<fieldset><legend>${esc(x.question)}</legend><textarea class="other" name="o${i}" rows="3" aria-label="${esc(x.question)}" maxlength="1000"></textarea></fieldset>` : `<fieldset><legend>${esc(x.question)}</legend>${x.multiple ? '<p class="small mute">Choose all that fit</p>' : ''}${x.options.map((o, n) => `<label class="opt"><input type="${x.multiple ? 'checkbox' : 'radio'}" name="q${i}" value="${n}"><span><b>${esc(o.label)}</b>${o.detail ? `<span class="small mute">${esc(o.detail)}</span>` : ''}</span></label>`).join('')}<label class="opt"><input type="${x.multiple ? 'checkbox' : 'radio'}" name="q${i}" value="other"><span class="grow"><b>Something else</b><input class="other" name="o${i}" aria-label="Your own answer" maxlength="500" autocomplete="off"></span></label></fieldset>`).join('') + '<p class="err"></p>';
+  el.innerHTML = a.questions.map((x, i) => !x.options.length ? `<fieldset><legend>${esc(x.question)}</legend><textarea class="other" name="o${i}" rows="3" aria-label="${esc(x.question)}" maxlength="1000"></textarea></fieldset>` : `<fieldset><legend>${inline(x.question)}</legend>${x.multiple ? '<p class="small mute">You can choose more than one</p>' : ''}${x.options.map((o, n) => `<label class="opt"><input type="${x.multiple ? 'checkbox' : 'radio'}" name="q${i}" value="${n}"><span><b>${inline(o.label)}</b>${o.detail ? `<span class="small mute">${inline(o.detail)}</span>` : ''}</span></label>`).join('')}<label class="opt"><input type="${x.multiple ? 'checkbox' : 'radio'}" name="q${i}" value="other"><span class="grow"><b>Something else</b><input class="other" name="o${i}" aria-label="Your own answer" maxlength="500" autocomplete="off"></span></label></fieldset>`).join('') + '<p class="err"></p>';
   $('#log').scrollTop = 1e9;
 }
 function answer(skip) {
@@ -930,7 +1151,7 @@ function answer(skip) {
 
 /* ---------- chat */
 const toChat = () => { if (innerWidth <= 1080) ACT.closepane(); };
-const PRESET = {run_setup:'Work out how to run this project.', understand:'Get to know this project.', answers:'Your answers', solve:'Solve issues.', explain:'Explain the fixes in plain words.'};
+const PRESET = {run_setup:'Get my project running, so I can see it.', understand:'Get to know my project.', answers:'Your answers', solve:'Fix this for me.', explain:'Explain the fixes in simple words.', mean:'What does this mean for me?'};
 async function send(text, full, extra) {
   const p = P(); text = (text || '').trim();
   if (!p || S.run || p.busy || (!full && !text)) return;
@@ -988,7 +1209,7 @@ function show(html) { $('#dlg').innerHTML = html; if (!$('#dlg').open) $('#dlg')
 function confirmBox(head, text, yes, act) { show(`<h2>${head}</h2><p>${text}</p><div class="foot"><button data-act="dlgclose">Cancel</button><button class="primary" data-act="${act}">${yes}</button></div>`); }
 const TARGETS = {sftp:'Web server, SFTP', ftps:'Web server, FTPS', ftp:'Web server, FTP', local:'Folder on this computer'};
 function targetFields(d = {}, set = {}) {
-  return `<label class="field"><span>Deploy to</span><select name="protocol">${Object.entries(TARGETS).map(([k, n]) => `<option value="${k}" ${k === d.protocol ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+  return `<label class="field"><span>Way to get there</span><select name="protocol">${Object.entries(TARGETS).map(([k, n]) => `<option value="${k}" ${k === d.protocol ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
     <div id="remote"><div class="note" id="ftpnote">FTP sends your password unencrypted. Use SFTP or FTPS if the server supports it.</div>
     <div class="two">${field('Server', 'host', `placeholder="example.com" value="${esc(d.host)}"`)}${field('Port', 'port', `inputmode="numeric" value="${esc(d.port || 22)}"`)}</div>${field('Username', 'user', `value="${esc(d.user)}"`)}${field('Password', 'password', set.deploy_password ? 'placeholder="Saved until the app restarts"' : '', 'password')}
     <div id="sftponly">${area('Or a private key', 'private_key', set.deploy_key ? 'placeholder="Saved until the app restarts"' : '')}${field('Key passphrase', 'passphrase', '', 'password')}</div>
@@ -997,17 +1218,17 @@ function targetFields(d = {}, set = {}) {
 }
 const targetOf = f => { const sftp = f.protocol === 'sftp'; return {protocol:f.protocol, remote_dir:f.remote_dir, host:f.host, port:f.port, user:f.user, password:f.protocol === 'local' ? '' : f.password, private_key:sftp ? f.private_key : '', passphrase:sftp ? f.passphrase : '', verify_tls:!!f.verify_tls}; };
 function targetDialog(then) {
-  const p = P(), has = !!p.deploy.protocol;
-  show(`<form data-form="target" data-then="${then || ''}"><h2>Where should it be deployed?</h2><p class="mute">${then ? 'Nothing is uploaded until you confirm in the next step.' : 'Used the next time you deploy.'}</p>${targetFields(has ? p.deploy : {}, p.secrets_set)}<p class="err"></p>
+  const p = P(), t = partOf(p), back = t !== p, has = !!t.deploy.protocol, from = has ? t.deploy : back && p.deploy.protocol ? {...p.deploy, remote_dir:''} : {};
+  show(`<form data-form="target" data-then="${then || ''}"><h2>${back ? 'Where does the backend go?' : backOn(p) ? 'Where does the website go?' : 'Where is your live site?'}</h2><p class="mute">${back && !has && p.deploy.protocol ? 'On the same server as the website, leave the password empty. ' : ''}${then ? 'Nothing is uploaded until you confirm in the next step.' : 'Used the next time you put it live.'}</p>${targetFields(from, t.secrets_set)}<p class="err"></p>
     <div class="foot"><button type="button" data-act="dlgclose">Cancel</button><button class="primary">${then ? 'Continue' : 'Save'}</button></div></form>`);
   protoFields();
 }
 function newDialog() {
-  show(`<form data-form="new"><div data-step="1"><h2>Where is the code?</h2><p class="mute">Step 1 of 2</p>
-    <div class="flags" role="radiogroup" aria-label="Get the code from" style="margin-top:14px"><label class="flag"><input type="radio" name="source" value="github" checked>GitHub</label><label class="flag"><input type="radio" name="source" value="folder">Folder on this computer</label><label class="flag"><input type="radio" name="source" value="address">Address and SSH key</label></div>
+  show(`<form data-form="new"><div data-step="1"><h2>Where is your project?</h2><p class="mute">Step 1 of 2</p>
+    <div class="flags" role="radiogroup" aria-label="Get the code from" style="margin-top:14px"><label class="flag"><input type="radio" name="source" value="github" checked>GitHub</label><label class="flag"><input type="radio" name="source" value="folder">Folder on this computer</label><label class="flag"><input type="radio" name="source" value="address">Somewhere else, with a key</label></div>
     <div id="gh"></div><div id="fold"><label class="field"><span>Folder</span></label><div class="copy" style="margin-top:0"><input name="folder" aria-label="Folder" placeholder="/Users/you/project" autocomplete="off" spellcheck="false"><button type="button" class="primary" data-act="pick">Choose folder</button></div><p class="small mute">The app works on a copy, so your folder is not changed. Files with secrets, such as .env, and files git ignores are left out.</p></div><div id="addr">${field('Repository address', 'repo_url', 'placeholder="git@github.com:you/project.git"')}</div>${field('Project name', 'name', 'placeholder="Taken from the address if empty"')}<div id="branchf">${field('Branch', 'branch', 'placeholder="Default branch"')}</div><div id="ghbranch"></div><div id="sshkey">${area('Private SSH key', 'ssh_key', 'placeholder="Leave empty for a public repository"')}
-    <p class="small mute" style="margin-top:6px">A read-only deploy key is enough. It is used once to copy the code and kept in memory only.</p></div></div>
-    <div data-step="2" hidden><h2>Where should it be deployed?</h2><p class="mute">Step 2 of 2. You can skip this and fill it in when you deploy.</p>
+    <p class="small mute" style="margin-top:6px">A key that may only read is enough. It is used once to copy the code and kept in memory only.</p></div></div>
+    <div data-step="2" hidden><h2>Where is your live site?</h2><p class="mute">Step 2 of 2. You can skip this now. The app asks again when you want to put changes live.</p>
 ${targetFields()}</div><p class="err"></p>
     <div class="foot"><button type="button" data-act="dlgclose">Cancel</button><button type="button" data-act="back" hidden>Back</button><button type="button" id="skip" data-act="skiptarget" hidden>Skip for now</button><button class="primary" id="go">Continue</button></div></form>`);
   S.repo = null; S.ghAcc = null; S.autoName = ''; protoFields(); github();
@@ -1029,10 +1250,10 @@ function ghHTML() {
   if (g.waiting) box.innerHTML = g.web ? `<p class="working" style="margin-top:14px">Approve access in the GitHub tab. This updates by itself.</p><div class="flags">${g.authorize ? `<a class="btn" href="${esc(g.authorize)}" target="_blank" rel="noopener noreferrer">Open GitHub again</a>` : ''}<button type="button" class="plain" data-act="ghstop">Cancel</button></div>`
     : g.code ? `<p style="margin:14px 0 8px">Paste this code on GitHub, then approve: <code class="ghcode">${esc(g.code)}</code></p><div class="flags"><a class="btn go-gh" href="${esc(g.url)}" target="_blank" rel="noopener noreferrer" data-act="ghopen" data-id="${esc(g.code)}">Copy code and open GitHub</a><button type="button" class="plain" data-act="ghstop">Cancel</button></div><p class="small mute working" style="margin-top:8px">Waiting for your approval</p>` : '<p class="working" style="margin-top:14px">Asking GitHub for a code</p>';
   else if (!g.connected && !S.ghAcc) box.innerHTML = '<p class="working" style="margin-top:14px">Looking for your GitHub account</p>';
-  else if (!g.connected && acc.length) box.innerHTML = `<p class="mute" style="margin:14px 0 10px">Use a GitHub account from this computer. The app only clones the repository you pick.</p><div class="flags">${acc.map((a, i) => `<button type="button" class="${i ? '' : 'primary'}" data-act="ghuse" data-id="${esc(a)}">Continue as ${esc(a)}</button>`).join('')}</div><p class="small" style="margin-top:8px"><button type="button" class="link" data-act="ghconnect">Use another account</button></p>${err}`;
-  else if (!g.connected) box.innerHTML = `<p class="mute" style="margin:14px 0 10px">Approve access on GitHub, then pick a repository. No SSH key needed.</p><button type="button" class="primary" data-act="ghconnect">Connect GitHub</button>${err}`;
+  else if (!g.connected && acc.length) box.innerHTML = `<p class="mute" style="margin:14px 0 10px">Use a GitHub account from this computer. The app only copies the project you pick.</p><div class="flags">${acc.map((a, i) => `<button type="button" class="${i ? '' : 'primary'}" data-act="ghuse" data-id="${esc(a)}">Continue as ${esc(a)}</button>`).join('')}</div><p class="small" style="margin-top:8px"><button type="button" class="link" data-act="ghconnect">Use another account</button></p>${err}`;
+  else if (!g.connected) box.innerHTML = `<p class="mute" style="margin:14px 0 10px">GitHub is where many projects are kept. Say yes there, then pick your project.</p><button type="button" class="primary" data-act="ghconnect">Connect GitHub</button>${err}`;
   else {
-    box.innerHTML = `<p class="small mute" style="margin-top:12px">Connected as ${esc(g.login)} <button type="button" class="link" data-act="ghstop">Disconnect</button></p>${!S.repos ? '<p class="working">Loading your repositories</p>' : S.repo ? `<div class="field"><span>Repository</span><button type="button" id="ghsel" data-act="ghchange" aria-label="${esc(S.repo)}. Change repository"><span class="cut">${esc(S.repo)}</span><span class="small mute">Change</span></button></div>` : `<label class="field"><span>Repository</span><input id="ghq" type="search" placeholder="Search ${plural(S.repos.length, 'repository').replace('repositorys', 'repositories')}" autocomplete="off"></label><div id="ghlist" role="group" aria-label="Repositories"></div>`}`;
+    box.innerHTML = `<p class="small mute" style="margin-top:12px">Connected as ${esc(g.login)} <button type="button" class="link" data-act="ghstop">Disconnect</button></p>${!S.repos ? '<p class="working">Looking for your projects</p>' : S.repo ? `<div class="field"><span>Repository</span><button type="button" id="ghsel" data-act="ghchange" aria-label="${esc(S.repo)}. Change repository"><span class="cut">${esc(S.repo)}</span><span class="small mute">Change</span></button></div>` : `<label class="field"><span>Repository</span><input id="ghq" type="search" placeholder="Search ${plural(S.repos.length, 'repository').replace('repositorys', 'repositories')}" autocomplete="off"></label><div id="ghlist" role="group" aria-label="Repositories"></div>`}`;
     ghList();
   }
   ghBranch();
@@ -1101,7 +1322,7 @@ function accounts() {
     return `<div class="acct"><div class="row"><div><b>${name}</b><p class="mute">${ways}</p><p class="small ${info.logged_in ? '' : 'mute'}">${st}</p></div>${btn}</div>${!info.installed && k === 'gemini' ? `<p class="small more-in">To install it, run <code>${esc(INSTALL[k])}</code>, then <button class="link" data-act="ai">look again</button>.</p>` : ''}${extra}</div>`;
   };
   const typed = Object.fromEntries([...box.querySelectorAll('input,select')].filter(i => i.name && i.type !== 'checkbox').map(i => [i.name, i.value]));
-  box.innerHTML = `<h2>Connect your AI</h2><p class="mute">Use an account you already have. The AI can read the code and propose fixes, nothing else.</p>
+  box.innerHTML = `<h2>Connect your AI</h2><p class="mute">Use an account you already have. It explains what is found and prepares fixes. It changes nothing without you.</p>
     ${row('claude_code', 'Claude', S.claude, 'Your Claude plan, through Claude Code.')}
     ${row('codex', 'ChatGPT', S.cli.codex || {}, 'Your ChatGPT plan, through Codex.')}
     ${row('gemini', 'Gemini', S.cli.gemini || {}, 'Your Google account, through the Gemini command.', (S.cli.gemini || {}).installed && !S.cli.gemini.logged_in ? '<p class="small more-in">To sign in, run <code>gemini</code> in a terminal and choose Login with Google.</p>' : '')}
@@ -1138,11 +1359,11 @@ function connHTML(err = '') {
   const box = $('#conn'); if (!box) return; const p = P(), t = S.tunnel || {}, done = S.added || {};
   const add = (k, name, has) => has ? (done[k] ? `<span class="badge approved">Added to ${name}</span>` : `<button data-act="addto" data-id="${k}">Add to ${name}</button>`) : `<button disabled>${name} not found</button>`;
   const copy = x => `<div class="copy"><code>${esc(x)}</code><button data-act="copy" data-id="${esc(x)}">Copy</button></div>`;
-  box.innerHTML = `<h2>Chat in your own AI app</h2><p class="mute">Your AI reads this project from its own chat, on your own account. The report and fixes appear here, and only you can approve and deploy.</p>
+  box.innerHTML = `<h2>Chat in your own AI app</h2><p class="mute">Your AI reads this project from its own chat, on your own account. The report and fixes appear here, and only you can say yes and put them live.</p>
     <div class="acct"><b>On this computer</b><p class="mute">Adds this app to Claude Code as a plugin with its skill, or to Codex as an MCP server. Restart the app afterwards.</p><div class="flags" style="margin-top:10px">${add('claude', 'Claude Code', S.claude.installed)}${add('codex', 'Codex', (S.cli.codex || {}).installed)}</div></div>
     <div class="acct"><b>In the browser or on your phone</b><p class="mute">Claude and ChatGPT on the web need a public address to reach this computer.</p>
     ${t.url ? `${copy(t.url)}<ol style="padding-left:20px;margin:8px 0"><li>In Claude or ChatGPT, open the connector settings and add a custom connector.</li><li>Paste the address above. It needs no sign-in.</li><li>If your app supports skills, upload the skill file too.</li></ol><div class="note">Anyone who has both this address and the project ID can read this code and propose fixes. Stop it when you are done.</div><div class="flags"><a class="btn" href="/api/connect/skill.zip" download>Download skill</a><button data-act="tunnel" data-id="stop">Stop public address</button></div>`
-      : t.installed ? `<p class="small mute" style="margin-top:6px">The address is temporary, goes through Cloudflare, and changes each time. The approve and deploy page is never public.</p><div class="flags" style="margin-top:10px"><button data-act="tunnel" data-id="start">Create public address</button><a class="btn" href="/api/connect/skill.zip" download>Download skill</a></div>`
+      : t.installed ? `<p class="small mute" style="margin-top:6px">The address is temporary, goes through Cloudflare, and changes each time. The page where you say yes and go live is never public.</p><div class="flags" style="margin-top:10px"><button data-act="tunnel" data-id="start">Create public address</button><a class="btn" href="/api/connect/skill.zip" download>Download skill</a></div>`
       : '<p class="small more-in">This needs a free program. On a Mac, run <code>brew install cloudflared</code>, then <button class="link" data-act="connector">look again</button>.</p>'}</div>
     <div class="acct"><b>Then send this message</b>${p ? copy(askText()) : '<p class="mute">Add a project here first.</p>'}</div>
     <p class="err">${esc(err)}</p><div class="foot"><button class="primary" data-act="dlgclose">Done</button></div>`;
@@ -1165,7 +1386,7 @@ async function decide(id, action) {
 }
 const ACT = {
   new:newDialog, ai:aiDialog, settings, connector, dlgclose:() => $('#dlg').close(), back:() => step(1), toastclose:() => toast(''),
-  async project(id) { S.pv = null; S.pvPath = '/'; S.cur = id; store.set('acf_current', id); S.file = null; S.q = ''; S.confirm = null; S.allFixes = false; S.msgs = []; S.fixes = []; S.report = S.test = S.files = S.care = null; S.allFind = {}; S.dirs = new Set(); S.issArea = S.note = ''; S.issAll = false; S.fxOpen = S.scanFor = null; $('#app').classList.remove('side'); render(); await refresh(true); thread(true); pvPoll(); },
+  async project(id) { S.pv = S.dep = S.deploying = null; S.part = ''; S.depOpt = {replace:false, clean:false, run:[]}; S.pvPath = '/'; S.cur = id; store.set('acf_current', id); S.file = null; S.q = ''; S.confirm = null; S.allFixes = false; S.msgs = []; S.fixes = []; S.report = S.test = S.files = S.care = null; S.dirs = new Set(); S.note = ''; S.fxOpen = S.scanFor = null; $('#app').classList.remove('side'); render(); await refresh(true); thread(true); pvPoll(); },
   theme() { const r = document.documentElement, d = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches; r.dataset.theme = d ? 'light' : 'dark'; store.set('acf_theme', r.dataset.theme); },
   menu() { $('#app').classList.add('side'); $('#side button').focus(); },
   closeall() { $('#app').classList.remove('side'); if (innerWidth <= 1080) $('#app').classList.remove('pane'); head(); }, closepane() { $('#app').classList.remove('pane', 'big'); head(); },
@@ -1182,14 +1403,14 @@ const ACT = {
   see(id) { const f = S.fixes.find(f => f.id === +id); if (f && info(f).page) S.pvPath = info(f).page; S.pvBar = ''; openPane('preview'); if ((S.pv || {}).phase === 'running') { pv(); pvFrame(); } },
   target:id => targetDialog(id),
   skiptarget() { const f = $('#dlg form'); f.dataset.skip = '1'; f.noValidate = true; f.requestSubmit(); },
-  tab(id) { S.file = null; const why = EMPTY[id] && EMPTY[id](); if (why) { S.note = why; id = 'tests'; } else S.note = ''; openPane(id); $('#pane [aria-selected=true]').focus(); },
+  tab(id) { S.file = null; if (id === 'deploy') { const p = P(); if (backOn(p) && !S.deploying && passed(p) && upSince(p, partOf(p).last_deploy) && !published(p)) { S.part = S.part ? '' : 'back'; S.dep = null; depPoll(); } } const why = EMPTY[id] && EMPTY[id](); if (why) { S.note = why; id = 'tests'; } else S.note = ''; openPane(id); $('#pane [aria-selected=true]').focus(); },
   review() { toChat(); const r = $('#thread .review'); if (!r) { ACT.tab('fixes'); return; } const g = $('#log'); g.scrollTop += r.getBoundingClientRect().top - g.getBoundingClientRect().top - 12; const b = r.querySelector('[data-act=approve]'); if (b) b.focus({preventScroll:true}); },
   fxopen(id) { const now = document.querySelector(`.fxh[data-id="${id}"]`).getAttribute('aria-expanded') === 'true'; S.fxOpen = now ? 0 : +id; thread(); },
   askall() { S.confirm = 'all'; thread(); },
   explain() { toChat(); send('', 'explain'); },
-  solve(id) { toChat(); solveNow(AREAS[id] || id === 'all' ? id : [id]); },
-  putaside:id => careTry('issue', {id}).then(() => thread()), takeback:id => careTry('issue', {id, back:true}).then(() => thread()),
-  issarea(a) { S.issArea = S.issArea === a ? '' : a; thread(); }, issall() { S.issAll = true; thread(); },
+  solve(id) { toChat(); solveNow(AREAS[id] || id === 'all' ? id : id.split(',')); },
+  mean(id) { toChat(); send('', 'mean', {mean:/^\d{1,9}$/.test(id) ? +id : id.split(',')}); }, quick:i => send(QUICK[+i]),
+  putaside:id => careTry('issue', {ids:id.split(',')}).then(() => thread()), takeback:id => careTry('issue', {ids:id.split(','), back:true}).then(() => thread()),
   async startpick(i) { const a = asking(); if (!a) return; const o = a.questions[0].options[+i]; if (o.label === 'Not now') { await careTry('notnow'); composer(); return; } S.care.ask = null; send('', 'answers', {answers:{id:a.id, items:[[o.label]]}}); },
   ask(id) { const [g, i] = id.split(':'); S.tray = false; tray(); send(g === 'idea' ? S.care.ideas[i].prompt : Object.values(PROMPTS)[g][i][1]); },
   dir(id) { if (!S.dirs.delete(id)) S.dirs.add(id); pane(true); const b = document.querySelector(`.dir[data-id="${CSS.escape(id)}"]`); if (b) b.focus({preventScroll:true}); },
@@ -1209,18 +1430,24 @@ const ACT = {
     S.testing = null; await refresh(true); thread(true); say('The check of your changes has finished');
     const broke = ((S.care || {}).open || []).filter(i => i.id[0] === 't').map(i => i.id); if (broke.length && FLAGS.auto && S.cur === p.id && how() !== 'report') solveNow(broke);
   },
-  async deploy() { const p = P(); if (S.deploying) return; S.confirm = null; S.deploying = p.id; render(); try { await api('POST', `/api/projects/${p.id}/deploy`, {}); } catch (e) { toast(e.message); } S.deploying = null; await refresh(false); say('Deploy finished'); },
-  async forget() { try { await api('POST', `/api/projects/${S.cur}/secrets`, {deploy_password:'', deploy_key:'', deploy_key_passphrase:''}); } catch (e) { toast(e.message); } await refresh(false); },
+  async deploy() { const p = P(); if (S.deploying) return; S.depOpt = {replace:false, clean:false, run:[]}; S.deploying = p.id; openPane('deploy'); render(near()); await depDo('prepare'); if (!S.dep || !DEPBUSY.includes(S.dep.phase)) S.deploying = null; render(near()); },
+  depgo:() => depDo('go', S.depOpt), depstop() { S.depStop = true; depDo('stop'); }, depdrop:() => depDo('discard'), depundo:id => depDo('undo', {force:id === 'force'}), dephow:depDialog, depafter:depAfterDialog, async depafterreset() { $('#dlg').close(); await depDo('after', {reset:true}); },
+  async deppart(id) { S.part = id; S.dep = null; S.confirm = null; pane(true); await depPoll(); const b = $('#pane .parts [aria-checked=true]'); if (b) b.focus(); },
+  async depback(id) { S.part = ''; S.dep = null; await depDo('back', {off:id === 'off'}); await refresh(false); },
+  depcmd(id) { $('#dlg [name=command]').value = id; },
+  async depreset() { $('#dlg').close(); await depDo('how', {reset:true}); },
+  async forget() { try { await api('POST', `/api/projects/${S.cur}/secrets`, {part:S.part, deploy_password:'', deploy_key:'', deploy_key_passphrase:''}); } catch (e) { toast(e.message); } await refresh(false); },
   newchat:() => confirmBox('Start a new conversation?', 'The messages for this project are deleted. Its report and fixes stay.', 'Start new', 'donewchat'),
   async donewchat() { $('#dlg').close(); try { await api('POST', `/api/projects/${S.cur}/chat/reset`, {}); } catch (e) { toast(e.message); } await refresh(true); },
-  askremove:() => confirmBox('Remove this project?', `This deletes the app\u2019s copy of ${esc(P().name)}, including approved fixes that were not deployed. Your repository and server are not touched.`, 'Remove project', 'remove'),
+  askremove:() => confirmBox('Remove this project?', `This deletes the app\u2019s copy of ${esc(P().name)}, including fixes that are not live yet, and the copies kept for going back. Your original project and your live site are not touched.`, 'Remove project', 'remove'),
   async remove() { $('#dlg').close(); try { await api('DELETE', `/api/projects/${S.cur}`); } catch (e) { toast(e.message); } S.cur = null; S.msgs = []; S.file = null; await refresh(true); },
   async copy(id, b) { try { await navigator.clipboard.writeText(id); b.textContent = 'Copied'; } catch { toast('Copying was blocked. Select the text and copy it.'); } },
   async addto(k, b) { b.disabled = true; b.textContent = 'Adding'; let err = ''; try { await api('POST', '/api/connect/' + k, {}); (S.added = S.added || {})[k] = true; } catch (e) { err = e.message; } connHTML(err); },
   async tunnel(a, b) { b.disabled = true; b.textContent = a === 'start' ? 'Creating' : 'Stopping'; let err = ''; try { S.tunnel = (await api('POST', '/api/connect/' + a, {})).tunnel; } catch (e) { err = e.message; } connHTML(err); },
-  async scan(id) { S.tray = false; S.scanFor = S.cur; S.issArea = ''; S.issAll = false; toChat(); if (S.care) S.care.ask = null; try { await care('scan', AREAS[id] ? {areas:[id]} : {}); } catch (e) { S.scanFor = null; toast(e.message); } render(true); }, stopscan:() => careTry('stopscan'), schedule:schedDialog, site:siteDialog, webdata:webDialog, tools:toolsDialog, brief:briefDialog,
+  board(id) { S.board = id; thread(); }, tofound() { S.board = 'todo'; toChat(); thread(); const l = document.querySelectorAll('#thread .found:not(.old)'); if (l.length) l[l.length - 1].scrollIntoView({block:'start'}); else ACT.tab('health'); }, towait(id) { S.fxOpen = +id; thread(); const el = $('#thread .review .fx.on'); if (el) el.scrollIntoView({block:'center'}); }, schedtwo:() => schedDialog(true),
+  async schedoff() { const s = S.care.schedule; try { await care('schedule', {security:{...s.security, every:'off'}, seo:{...s.seo, every:'off'}, news:s.news}); $('#dlg').close(); thread(); if (S.view === 'details') pane(); say('Automatic tests are off'); } catch (e) { toast(e.message); } },
+  async scan(id) { S.tray = false; S.scanFor = S.cur; toChat(); if (S.care) S.care.ask = null; try { await care('scan', AREAS[id] ? {areas:[id]} : {}); } catch (e) { S.scanFor = null; toast(e.message); } render(true); }, stopscan:() => careTry('stopscan'), schedule:schedDialog, site:siteDialog, webdata:webDialog, tools:toolsDialog, brief:briefDialog,
   understand() { $('#dlg').close(); toChat(); send('', 'understand'); },
-  allfind(k) { S.allFind[k] = true; pane(); },
   async alertai(id) { const a = S.care.alerts.find(a => a.id === +id); await careTry('alert', {id:+id, done:true}); toChat(); send(a.ask); },
   alertclose:id => careTry('alert', {id:+id}),
   async alerttool(id, b) { const a = S.care.alerts.find(a => a.id === +id); b.disabled = true; b.textContent = a.act.version ? 'Updating' : 'Switching'; try { await care('tool', a.act.version ? {tool:a.act.tool, version:a.act.version} : {tool:a.act.tool, on:true}); await care('alert', {id:+id, done:true}); say('Done'); } catch (e) { toast(e.message); pane(); } },
@@ -1267,10 +1494,13 @@ document.addEventListener('change', e => {
   const n = e.target.name;
   if (n === 'how') { FLAGS.fixes = e.target.value !== 'report'; store.set('acf_flags', JSON.stringify(FLAGS)); if (FLAGS.fixes) careTry('changes', {changes:e.target.value}); else if (S.care && S.care.changes === 'instant') careTry('changes', {changes:'ask'}); else redrawTray(); return; }
   if (e.target.dataset.tool) { care('tool', {tool:e.target.dataset.tool, on:e.target.checked}).then(toolsDialog).catch(x => { $('#toolerr').textContent = x.message; }); return; }
-  if (/_every$/.test(n || '')) { const k = n.split('_')[0], f = e.target.form; f.querySelector(`[data-day=${k}]`).hidden = e.target.value !== 'week'; f.querySelector(`[data-on=${k}]`).hidden = e.target.value === 'off'; }
+  if (/_every$/.test(n || '')) { const k = n.split('_')[0], f = e.target.form; f.querySelector(`[data-day=${k}]`).hidden = e.target.value !== 'week'; f.querySelectorAll(`[data-on=${k}]`).forEach(x => x.hidden = e.target.value === 'off'); }
   if (e.target.id === 'runcode') store.set('acf_run_code', e.target.checked ? '1' : '0');
   if (e.target.name === 'source') { protoFields(); autoName(e.target.value === 'github' && S.repo ? S.repo.split('/')[1] : ''); $('#dlg .err').textContent = ''; }
   if (e.target.id === 'auto') store.set('acf_auto_check', e.target.checked ? '1' : '0');
+  if (e.target.dataset.run) { const k = e.target.dataset.run; S.depOpt.run = e.target.checked ? [...S.depOpt.run, k] : S.depOpt.run.filter(x => x !== k); pane(true); const b = $(`#pane [data-run=${k}]`); if (b) b.focus(); return; }
+  if (e.target.dataset.dep) { S.depOpt[e.target.dataset.dep] = e.target.checked; const k = e.target.dataset.dep; pane(true); const b = $(`#pane [data-dep=${k}]`); if (b) b.focus(); return; }
+  if (n === 'mode' && $('#depbuild')) { $('#depbuild').hidden = e.target.value === 'files'; $('#depfrom').hidden = e.target.value === 'build'; return; }
   const d = e.target.dataset;
   if (d.area) FLAGS.areas = Object.keys(AREAS).filter(a => a === d.area ? e.target.checked : FLAGS.areas.includes(a));
   if (d.flag) FLAGS[d.flag] = e.target.type === 'checkbox' ? e.target.checked : e.target.value.trim();
@@ -1289,10 +1519,15 @@ document.addEventListener('submit', async e => {
   try {
     if (CARE_FORMS[kind]) { await CARE_FORMS[kind](f); $('#dlg').close(); return; }
     if (kind === 'toolkey') { await care('tool', {tool:form.dataset.id, key:f.key}); toolsDialog(); return; }
-    if (kind === 'secret') { await api('POST', `/api/projects/${S.cur}/secrets`, f); form.reset(); await refresh(false); return; }
+    if (kind === 'secret') { await api('POST', `/api/projects/${S.cur}/secrets`, {...f, part:S.part}); form.reset(); await refresh(false); return; }
     if (kind === 'pvgo') { S.pvPath = '/' + f.path.trim().replace(/^\/+/, ''); form.path.value = S.pvPath; pvFrame(); return; }
     if (kind === 'pvset') { await pvDo('start', {...f, services:Object.keys(DBS).filter(k => f['db_' + k]), env:f.env || null, boot:(S.pv || {}).docker === 'stopped'}); $('#dlg').close(); openPane('preview'); return; }
-    if (kind === 'target') { await api('POST', `/api/projects/${S.cur}/target`, targetOf(f)); $('#dlg').close(); await refresh(false); openPane('deploy'); if (form.dataset.then && !P().needs_deploy_secret) ACT.confirm('deploy'); return; }
+    if (kind === 'target') { await api('POST', `/api/projects/${S.cur}/target`, {...targetOf(f), part:S.part}); $('#dlg').close(); await refresh(false); openPane('deploy'); if (form.dataset.then && !partOf(P()).needs_deploy_secret) ACT.deploy(); return; }
+    if (kind === 'depafter') { await depSet(S.cur, await api('POST', `/api/projects/${S.cur}/deploy/after`, {part:S.part, ...f})); $('#dlg').close(); return; }
+    if (kind === 'dephow') {
+      const b = {mode:f.mode, part:S.part, from:f.from}; if (f.mode !== 'files') Object.assign(b, {command:f.command, install:f.install, out:f.out, env:f.env.split('\n').filter(l => !/^[^=]*=\s*$/.test(l)).join('\n'), env_keep:Object.keys(f).filter(k => k.startsWith('keep_') && f[k]).map(k => k.slice(5))});
+      await depSet(S.cur, await api('POST', `/api/projects/${S.cur}/deploy/how`, b)); $('#dlg').close(); return;
+    }
     if (kind === 'ai') {
       const body = {engine:'api', provider:f.provider, model:f.model, base_url:f.base_url};
       if (f.api_key || f.provider !== S.ai.provider) body.api_key = f.api_key;

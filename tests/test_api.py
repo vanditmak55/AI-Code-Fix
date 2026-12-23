@@ -1,6 +1,7 @@
 """The control API: who may call it, that secrets stay in memory, approvals, deploys to a folder."""
 import json
 import os
+import re
 import subprocess
 import tempfile
 from pathlib import Path
@@ -27,12 +28,23 @@ def everything_on_disk(root: Path) -> bytes:
 # ---------------------------------------------------------------- who may call it
 def test_the_page_and_state_load_on_the_right_host(client, project):
     r = client.get("/")
-    assert r.status_code == 200 and "AI Code Fix" in r.text
+    assert r.status_code == 200 and "Code Analyzer and Helper" in r.text
     assert r.headers["x-frame-options"] == "DENY" and "frame-ancestors 'none'" in r.headers["content-security-policy"] and r.headers["x-content-type-options"] == "nosniff"
     st = client.get("/api/state").json()
     assert [p["name"] for p in st["projects"]] == ["Buggy"]
     assert st["ai"]["providers"]["anthropic"]["default_model"] == "claude-opus-5-5"
     assert set(st["ai"]["providers"]) == {"anthropic", "openai", "xai", "gemini", "openrouter", "custom"}
+
+
+def test_the_page_brings_its_own_logo_and_fonts(client):
+    page = client.get("/").text
+    used = set(re.findall(r"/brand/([\w.-]+)", page))
+    assert used == set(server.BRAND) and "fonts.googleapis" not in page
+    for name in used:
+        r = client.get(f"/brand/{name}")
+        assert r.status_code == 200 and r.headers["content-type"].startswith(server.BRAND[name]) and len(r.content) > 1000
+    for other in ("OFL.txt", "..%2findex.html", "..%2f..%2fserver.py", "%2e%2e/index.html"):
+        assert client.get(f"/brand/{other}").status_code == 404, other
 
 
 @pytest.mark.parametrize("host", ["evil.example", "127.0.0.1", "localhost:9999", "127.0.0.1:8002", "attacker.test:8001", "127.0.0.1.evil.test:8001"])
@@ -237,7 +249,8 @@ def test_deploy_uploads_the_working_copy_with_approved_fixes_but_never_git(clien
     other = propose(pid, file="src/page.html", old_text="<h1>Hello</h1>", new_text="<h1>Hi</h1>", explanation="x")
     client.post(f"/api/fixes/{fid}/approve")
     res = client.post(f"/api/projects/{pid}/deploy").json()
-    assert res["ok"] is True and res["errors"] == [] and res["uploaded"] == res["total"] >= 8
+    assert res["ok"] is True and res["errors"] == [] and res["uploaded"] == res["total"] == 7
+    assert not (target / ".env").exists() and not (target / "deploy.key").exists(), "files with passwords and keys stay here"
     assert any("1 fix" in w and "NOT in this upload" in w for w in res["warnings"]), "a pending fix is called out"
     assert "return a + b;" in (target / "app.js").read_text(), "the approved fix is deployed"
     assert (target / "src/page.html").read_text() == "<h1>Hello</h1>\n", "the pending fix is not"

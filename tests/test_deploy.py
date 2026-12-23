@@ -6,6 +6,7 @@ from pathlib import Path
 import paramiko
 import pytest
 
+import deploys
 import server
 from conftest import new_project
 from servers import FtpTestServer, SftpTestServer, self_signed_cert
@@ -148,7 +149,7 @@ def test_a_folder_of_slash_means_where_the_login_lands_and_the_upload_starts_the
         def cwd(self, d): self.calls.append(d)
         def mkd(self, d): self.calls.append("mkd " + d)
     for base, first in (("/", "/home/user"), ("", "/home/user"), ("/var/www/html", "/"), ("public_html", "/home/user")):
-        up = object.__new__(server.FtpUploader)
+        up = object.__new__(deploys.Ftp)
         up.ftp, up.root, up.base, up._cur = Fake(), "/home/user", base, "\0"
         up._cd("src")
         assert up.ftp.calls[0] == first, (base, up.ftp.calls)

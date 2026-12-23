@@ -24,7 +24,7 @@ SOURCES = {
     "blog": "https://developers.google.com/search/blog/feed.xml",
     "github": "https://api.github.com/",
 }
-AGENT = {"user-agent": "ai-code-fix"}
+AGENT = {"user-agent": "cah"}
 DAY = 86400
 # name in a package list -> (product on endoflife.date, name people know, words that CISA uses for it)
 STACK: dict[str, tuple[str, str, str]] = {

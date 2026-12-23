@@ -196,5 +196,5 @@ def run_html(ctx: Job) -> list[dict]:
 
 
 checks.RUN.update({"address": online.run_address, "rank": online.run_rank, "html": run_html, "biome": run_biome, "ruff": run_ruff, "phpstan": run_phpstan, "shellcheck": run_shellcheck, "hadolint": run_hadolint, "zizmor": run_zizmor, "checkov": run_checkov})
-checks.STEPS.update({"address": "Looking at the certificate and the domain", "rank": "Searching the web for the site", "html": "Checking how the pages are built", "biome": "Looking for mistakes in the JavaScript", "ruff": "Looking for mistakes in the Python code", "phpstan": "Looking for mistakes in the PHP code",
-                     "shellcheck": "Looking for mistakes in the scripts", "hadolint": "Checking the Dockerfile", "zizmor": "Checking the GitHub Actions", "checkov": "Checking the server settings"})
+checks.STEPS.update({"address": "Checking your web address", "rank": "Searching the web for your site", "html": "Checking how the pages are built", "biome": "Looking for mistakes in the code", "ruff": "Looking for mistakes in the code", "phpstan": "Looking for mistakes in the code",
+                     "shellcheck": "Looking for mistakes in the code", "hadolint": "Checking the server settings", "zizmor": "Checking the server settings", "checkov": "Checking the server settings"})

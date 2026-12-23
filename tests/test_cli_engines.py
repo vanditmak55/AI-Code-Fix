@@ -68,7 +68,7 @@ def test_a_chat_runs_the_tools_and_proposes_a_fix(client, project, cli, mcp_serv
     status, events = chat(client, project, message="check app.js please")
     assert status == 200 and not [e for e in events if e["type"] == "error"], events
     steps = [e["text"] for e in events if e["type"] == "step"]
-    assert any("app.js" in s for s in steps) and any("proposing a fix" in s for s in steps), steps
+    assert "reading your project…" in steps and "preparing a fix…" in steps, steps
     reply = [e for e in events if e["type"] == "reply"][0]["text"]
     assert reply.startswith("Found a bug in add()") and "Proposed fix #" in reply, "streamed pieces are put together"
     assert (client.get(f"/api/projects/{project['id']}/fixes").json()) and True

@@ -76,7 +76,7 @@ def test_an_older_fix_gets_its_explanation(pid, client, ai):
     fid = J(server.tool_propose_fix(pid, "app.js", OLD, NEW, "sign"))["id"]
     ai["do"] = lambda: server.tool_explain_fix(pid, fid, **WORDS)
     _, ev = client.stream(f"/api/projects/{pid}/chat", {"preset": "explain"})
-    assert f"Fix {fid} in app.js" in ai["said"][0] and ev[0]["text"] == "Explain the fixes in plain words."
+    assert f"Fix {fid} in app.js" in ai["said"][0] and ev[0]["text"] == "Explain the fixes in simple words."
     assert client.get(f"/api/projects/{pid}/fixes").json()["fixes"][0]["info"]["cause"] == WORDS["cause"]
     assert client.post(f"/api/projects/{pid}/chat", {"preset": "explain"}).status_code == 409, "nothing is left to explain"
 
@@ -124,7 +124,7 @@ def test_a_test_lists_its_issues_in_the_chat_and_asks_what_to_start_with(pid, cl
     row = [m for m in client.get(f"/api/projects/{pid}/chat/history").json()["messages"] if m["kind"] == "issues"][0]
     assert [i["title"] for i in J(row["content"])["items"]] == ["Problem 2", "Problem 3", "Problem 1"], "the most important first"
     ask = care(client, pid)["ask"]
-    assert ask["kind"] == "start" and "3 issues" in ask["questions"][0]["question"] and "Problem 2" in ask["questions"][0]["question"]
+    assert ask["kind"] == "start" and "I found 3 things to fix" in ask["questions"][0]["question"]
     first = ask["questions"][0]["options"][0]["label"]
     client.stream(f"/api/projects/{pid}/chat", {"answers": {"id": ask["id"], "items": [[first]]}})
     assert "Problem 2" in ai["said"][0] and "Problem 3" not in ai["said"][0]
