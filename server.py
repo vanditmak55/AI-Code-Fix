@@ -192,6 +192,11 @@ def init_db() -> None:
             )
             if "info" not in {r[1] for r in c.execute("PRAGMA table_info(fixes)")}:
                 c.execute("ALTER TABLE fixes ADD COLUMN info TEXT")  # what a change means, in plain words
+            if "thread" not in {r[1] for r in c.execute("PRAGMA table_info(chat)")}:
+                c.execute("ALTER TABLE chat ADD COLUMN thread INTEGER NOT NULL DEFAULT 0")  # which of the project's chats
+            # whatever writes into a project's chat writes into the one that is open
+            c.execute("""CREATE TRIGGER IF NOT EXISTS chat_thread AFTER INSERT ON chat BEGIN
+                         UPDATE chat SET thread = CAST(COALESCE((SELECT value FROM settings WHERE key = 'thread.' || NEW.project_id), 0) AS INTEGER) WHERE id = NEW.id; END""")
 
 
 def setting(key: str, default: Any = None) -> Any:
@@ -760,6 +765,26 @@ FOLDER_MAX_FILES, FOLDER_MAX_BYTES = 50_000, 2 * 1024**3
 _PICKING = threading.Lock()
 
 
+# Tk shows the File Explorer style folder window on Windows (PowerShell's FolderBrowserDialog is the old tree box). Its owner is an
+# invisible, always-on-top window in the middle of the screen, so the folder window opens in front of the browser, not behind it.
+WINDOWS_PICKER = """
+import ctypes, os, sys, tkinter
+from tkinter import filedialog
+try: ctypes.windll.shcore.SetProcessDpiAwareness(1)  # sharp on scaled screens
+except Exception: pass
+root = tkinter.Tk()
+root.attributes("-alpha", 0.0, "-topmost", True)
+root.geometry(f"1x1+{root.winfo_screenwidth() // 4}+{root.winfo_screenheight() // 6}")
+root.lift()
+root.focus_force()
+root.update()
+path = filedialog.askdirectory(parent=root, title=sys.argv[1], mustexist=True)
+if path:
+    sys.stdout.reconfigure(encoding="utf-8")
+    print(os.path.normpath(path))
+"""
+
+
 def pick_folder() -> str | None:
     """Show the system's own folder window on this computer. None when the person cancels."""
     ask = "Choose the project folder"
@@ -768,8 +793,7 @@ def pick_folder() -> str | None:
     elif sys.platform == "darwin":
         cmd = ["osascript", "-e", "activate", "-e", f'POSIX path of (choose folder with prompt "{ask}")']
     elif os.name == "nt":
-        cmd = ["powershell.exe", "-NoProfile", "-STA", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Add-Type -AssemblyName System.Windows.Forms; $o=New-Object System.Windows.Forms.Form -Property @{TopMost=$true}; "
-               f"$d=New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description='{ask}'; if($d.ShowDialog($o) -eq 'OK'){{$d.SelectedPath}}"]
+        cmd = [sys.executable, "-c", WINDOWS_PICKER, ask]
     elif shutil.which("zenity"):
         cmd = ["zenity", "--file-selection", "--directory", f"--title={ask}"]
     elif shutil.which("kdialog"):
@@ -789,7 +813,7 @@ def pick_folder() -> str | None:
     path = r.stdout.strip("\r\n")
     if path:
         return path
-    if r.returncode != 0 and r.stderr.strip() and "-128" not in r.stderr and sys.platform == "darwin":  # -128: cancelled
+    if r.returncode != 0 and r.stderr.strip() and "-128" not in r.stderr and (sys.platform == "darwin" or os.name == "nt"):  # -128: cancelled
         raise ProjectError("The folder window could not be opened. Type the folder's path.")
     return None
 
@@ -1592,6 +1616,24 @@ def progress(pid: str) -> list[int] | None:
     return [j.through, len(j.tools)] if hasattr(j, "through") else None
 
 
+def check_rows(tools: list[str], state: dict, now: set, live: bool) -> list[dict]:
+    """One line for each check, in everyday words: what it looks for, where it looks, with which tool, and how it went."""
+    rows = []
+    for t, spec in checks.TOOLS.items():
+        if t not in tools:
+            continue
+        v = state.get(t)
+        where = "your live site" if spec.get("live") or (spec.get("page") and live) else "your running project" if spec.get("page") else "the building blocks your project uses" if t == "osv" else "your code"
+        how = ("running" if t in now else "waiting") if v is None else "done" if v.get("ok") else "skipped" if v.get("ok") is None else "failed"
+        rows.append({"does": spec["does"], "where": where, "tool": spec["label"], "state": how, "found": (v or {}).get("found", 0), "note": "" if not v or v.get("ok") else v.get("note", "")})
+    return rows
+
+
+def running_checks(pid: str) -> list[dict]:
+    j = (_SCANS.get(pid) or {}).get("job")
+    return check_rows(j.tools, j.state, j.now, bool(j.site and j.site.live)) if hasattr(j, "now") else []
+
+
 def open_for_test(pid: str, only: list[str] | None, say: Callable[[str], None], cancel: threading.Event) -> None:
     """Pages can only be tested while the project runs. So start it, as the person would have to do otherwise. If that does not work, the code is tested anyway."""
     s = PREVIEWS.s
@@ -1814,6 +1856,9 @@ def post_issues(pid: str, source: str, areas: Any = None) -> dict:
     items = sorted((i for i in items if i["id"] not in away), key=lambda i: (order[i["severity"]], AREAS.index(i["area"])))
     scan = latest_scan(pid) or {}
     row = {"from": source, "at": time.time(), "areas": list(areas) if areas else None, "total": len(items), "scores": scan.get("scores") if source == "tools" else None, "before": scan.get("before") if source == "tools" else None, "note": (latest_test(pid) or {}).get("summary", "") if source == "tests" else "", "items": [{k: (v[:400] if k in ("text", "advice") else v) for k, v in i.items() if v and k != "where"} for i in items[:200]]}
+    if source == "tools" and scan:  # only what ran this time: older results that were carried over are left out
+        ran = {t: v for t, v in scan["tools"].items() if v.get("at") == scan["created"]}
+        row["ran"] = check_rows(list(ran), ran, set(), bool((scan.get("target") or {}).get("live")))
     x("INSERT INTO chat(project_id,role,kind,content,ts) VALUES(?,?,?,?,?)", (pid, "assistant", "issues", json.dumps(row), row["at"]))
     ids = {i["id"] for i in items}
     x("DELETE FROM settings WHERE key=?", (f"tried.{pid}",))
@@ -1821,6 +1866,18 @@ def post_issues(pid: str, source: str, areas: Any = None) -> dict:
     if todo and not setting(f"ask.{pid}") and not not_ready(pid):
         ask_what_first(pid, todo)
     return issues_view(row)
+
+
+def found_now(pid: str) -> dict | None:
+    """Everything found so far, by the tools and by the AI, for the Results tab."""
+    scan, report = latest_scan(pid), latest_report(pid)
+    if not scan and not report:
+        return None
+    order = {s: i for i, s in enumerate(checks.SEVERITIES)}
+    items = sorted([*issues_from_scan(pid), *issues_from_report(pid)], key=lambda i: (order[i["severity"]], AREAS.index(i["area"])))
+    ran = {t: v for t, v in (scan or {"tools": {}})["tools"].items() if v.get("at") == scan["created"]}
+    return issues_view({"from": "tools", "at": (scan or report)["created"], "total": len(items), "items": [{k: (v[:400] if k in ("text", "advice") else v) for k, v in i.items() if v and k != "where"} for i in items[:200]],
+                        "ran": check_rows(list(ran), ran, set(), bool(((scan or {}).get("target") or {}).get("live")))})
 
 
 def issues_view(row: dict) -> dict:
@@ -3284,8 +3341,68 @@ CLI_CHARS, API_CHARS, COMPACT_CHARS = 12_000, 40_000, 300_000  # how much of the
 _COMPACTING: set[str] = set()
 
 
+def open_chat(pid: str) -> int:
+    return int(setting(f"thread.{pid}", 0))
+
+
+def chat_list(pid: str) -> dict:
+    """The project's chats, newest first, each named after the first thing the person wrote in it."""
+    now = open_chat(pid)
+    rows = q("SELECT thread, min(ts) AS at, max(ts) AS last, (SELECT content FROM chat f WHERE f.project_id=c.project_id AND f.thread=c.thread AND f.role='user' ORDER BY f.id LIMIT 1) AS first FROM chat c WHERE project_id=? GROUP BY thread", (pid,))
+    out = [{"id": r["thread"], "title": clip(r["first"] or "Chat", 48), "at": r["at"], "last": r["last"]} for r in rows]
+    if now not in {c["id"] for c in out}:
+        out.append({"id": now, "title": "New chat", "at": None, "last": time.time()})
+    return {"current": now, "chats": sorted(out, key=lambda c: -c["id"])}
+
+
+def switch_chat(pid: str, to: int) -> None:
+    """Open another chat of the project. The AI's own memory of a conversation belongs to that chat, so it moves along."""
+    if pid in _BUSY:
+        raise ToolError("Wait until the AI has finished, or press Stop.")
+    now = open_chat(pid)
+    if to == now:
+        return
+    set_setting(f"session.{pid}.{now}", project_row(pid, ready=False)["claude_session"])
+    x("UPDATE projects SET claude_session=? WHERE id=?", (setting(f"session.{pid}.{to}"), pid))
+    set_setting(f"thread.{pid}", to)
+    x("DELETE FROM settings WHERE key IN (?,?)", (f"usage.{pid}", f"ask.{pid}"))
+
+
+async def api_chats(request: Request) -> Response:
+    pid = request.path_params["pid"]
+    try:
+        project_row(pid, ready=False)
+        if request.method == "POST":
+            b = await body_json(request)
+            known = {c["id"] for c in chat_list(pid)["chats"]}
+            newest = max([*known, int(setting(f"threads.{pid}", 0))])
+            if b.get("new"):
+                if q("SELECT 1 FROM chat WHERE project_id=? AND thread=? LIMIT 1", (pid, open_chat(pid)), one=True):  # an empty chat is new already
+                    switch_chat(pid, newest + 1)
+                    set_setting(f"threads.{pid}", newest + 1)
+            elif "open" in b:
+                if b["open"] not in known:
+                    raise ToolError("That chat does not exist.")
+                switch_chat(pid, b["open"])
+            elif "remove" in b:
+                if b["remove"] not in known:
+                    raise ToolError("That chat does not exist.")
+                if pid in _BUSY:
+                    raise ToolError("Wait until the AI has finished, or press Stop.")
+                set_setting(f"threads.{pid}", newest)  # a number is never used twice
+                x("DELETE FROM chat WHERE project_id=? AND thread=?", (pid, b["remove"]))
+                if b["remove"] == open_chat(pid):
+                    x("UPDATE projects SET claude_session=NULL WHERE id=?", (pid,))
+                    left = [c["id"] for c in chat_list(pid)["chats"] if c["id"] != b["remove"]]
+                    switch_chat(pid, max(left) if left else 0)
+                x("DELETE FROM settings WHERE key=?", (f"session.{pid}.{b['remove']}",))
+        return JSONResponse(chat_list(pid))
+    except ToolError as e:
+        return jerr(str(e), 404 if "Unknown project" in str(e) else 409)
+
+
 def history_messages(pid: str, limit_chars: int = API_CHARS) -> list[dict]:
-    rows = q("SELECT role, kind, content FROM chat WHERE project_id=? AND kind IN ('msg','compact') ORDER BY id", (pid,))
+    rows = q("SELECT role, kind, content FROM chat WHERE project_id=? AND thread=? AND kind IN ('msg','compact') ORDER BY id", (pid, open_chat(pid)))
     last = max((i for i, r in enumerate(rows) if r["kind"] == "compact" and r["content"].partition("\n\n")[2]), default=None)
     start = [] if last is None else [{"role": "user", "content": "Summary of our conversation until now:\n" + rows[last]["content"].partition("\n\n")[2]}, {"role": "assistant", "content": "Understood. I will go on from this summary."}]
     msgs = [{"role": r["role"], "content": r["content"]} for r in rows[0 if last is None else last + 1:] if r["kind"] == "msg"]
@@ -4485,8 +4602,8 @@ def usage_info(pid: str, full: bool = False) -> dict:
         elif kind == "codex":
             ask_codex_usage()
     u, choice = stored_usage(pid), ai_choice(s)
-    last = q("SELECT max(id) AS n FROM chat WHERE project_id=? AND kind='compact'", (pid,), one=True)["n"] or 0
-    later = q("SELECT count(*) AS n, coalesce(sum(length(content)),0) AS size FROM chat WHERE project_id=? AND kind='msg' AND id>?", (pid, last), one=True)
+    last = q("SELECT max(id) AS n FROM chat WHERE project_id=? AND thread=? AND kind='compact'", (pid, open_chat(pid)), one=True)["n"] or 0
+    later = q("SELECT count(*) AS n, coalesce(sum(length(content)),0) AS size FROM chat WHERE project_id=? AND thread=? AND kind='msg' AND id>?", (pid, open_chat(pid), last), one=True)
     out: dict[str, Any] = {"engine": kind, "last": {k: u[k] for k in ("input", "output") if k in u} or None, "plan": "", "limits": [], "extra": None, "asking": kind == "claude_code" and pid in _ASKING, **{k: v for k, v in _LIMITS.get(kind, {}).items() if k != "at"}, "forgets": False}
     if kind == "claude_code":
         session = bool(project_row(pid, ready=False)["claude_session"])
@@ -4788,7 +4905,7 @@ def care_json(pid: str) -> dict:
     return {
         "brief": brief_of(pid), "brief_parts": BRIEF, "brief_tried": setting(f"brief.tried.{pid}") == "1", "changes": setting(f"changes.{pid}") or "ask", "site": setting(f"site.{pid}") or "", "guess": "" if setting(f"site.{pid}") else guess_site(pid),
         "fit": fit_of(pid), "fresh": fresh_areas(pid, scan, suits), "test_fresh": bool(test and not test["stale"] and opened), "look": {"at": look.get("at"), "fresh": bool(look) and look["mark"] == fingerprint(pid)},
-        "scan": scan, "words": plain.words({f["kind"] for f in scan["findings"]}) if scan else {}, "scanning": (_SCANS.get(pid) or {}).get("step"), "progress": progress(pid), "ask": {k: v for k, v in (setting(f"ask.{pid}") or {}).items() if k not in ("about", "picks")} or None, "docker": preview.docker_status(),
+        "scan": scan, "words": plain.words({f["kind"] for f in scan["findings"]}) if scan else {}, "scanning": (_SCANS.get(pid) or {}).get("step"), "progress": progress(pid), "checks": running_checks(pid), "found": found_now(pid), "ask": {k: v for k, v in (setting(f"ask.{pid}") or {}).items() if k not in ("about", "picks")} or None, "docker": preview.docker_status(),
         "tools": [{"id": k, "on": on[k], "version": (ver.get(k) or {}).get("version") or t.get("version") or "", "key_set": VAULT.has("tools", t["key"]) if t.get("key") else None, **{f: t.get(f) for f in ("label", "area", "does", "sends", "licence", "instead", "live", "page", "for", "size", "own")}, "fits": suits[k], "areas": fitted.AREAS_OF[k]} for k, t in checks.TOOLS.items()],
         "schedule": {**sched, "next": {k: next_slot(sched[k], now) for k in KINDS_OF_CHECK}, "last": setting(f"sched.last.{pid}") or {}}, "news": {"at": setting("news.at", 0), "busy": _NEWS["busy"], "failed": _NEWS["failed"]},
         "alerts": alerts(pid), "web": web, "keys": {k: VAULT.has(pid, k + "_key") for k in ("google", "bing")}, "ga4": setting(f"ga4.{pid}") or "",
@@ -5106,7 +5223,7 @@ def project_json(r: sqlite3.Row) -> dict:
         "alerts": sum(1 for a in alerts(pid) if a["kind"] != "tool" and a["severity"] != "low") if r["status"] == "ready" else 0,
         "test": test_summary(pid) if r["status"] == "ready" else None,
         "to_fix": len(plain.entries(open_issues(pid))) if r["status"] == "ready" else 0,
-        "tested": bool(q("SELECT 1 FROM scans WHERE project_id=? LIMIT 1", (pid,), one=True)) if r["status"] == "ready" else False,
+        "tested": any(v.get("ok") for v in (latest_scan(pid) or {"tools": {}})["tools"].values()) if r["status"] == "ready" else False,  # a test in which nothing could run does not count
         "has_report": bool(q("SELECT 1 FROM reports WHERE project_id=? LIMIT 1", (pid,), one=True)) if r["status"] == "ready" else False,
         "mcp_url": f"http://127.0.0.1:{CFG['mcp_port']}/mcp",
     }
@@ -5284,7 +5401,7 @@ async def api_delete_project(request: Request) -> Response:
     x("DELETE FROM projects WHERE id=?", (pid,))
     VAULT.clear(pid)
     x("DELETE FROM settings WHERE key IN (?,?)", (f"preview.{pid}", f"preview.tried.{pid}"))
-    x("DELETE FROM settings WHERE key=?", (f"usage.{pid}",))
+    x("DELETE FROM settings WHERE key IN (?,?,?) OR substr(key,1,?)=?", (f"usage.{pid}", f"thread.{pid}", f"threads.{pid}", len(pid) + 9, f"session.{pid}."))
     if pid in _SCANS:
         _SCANS[pid]["cancel"].set()
     for t in ("scans", "alerts", "reports", "tests"):
@@ -5395,13 +5512,13 @@ async def api_claude_cancel(request: Request) -> Response:
 
 async def api_chat_history(request: Request) -> Response:
     pid = request.path_params["pid"]
-    rows = q("SELECT role, kind, content, ts FROM chat WHERE project_id=? ORDER BY id", (pid,))
+    rows = q("SELECT role, kind, content, ts FROM chat WHERE project_id=? AND thread=? ORDER BY id", (pid, open_chat(pid)))
     return JSONResponse({"messages": [{"role": r["role"], "kind": r["kind"], "content": json.dumps(issues_view(json.loads(r["content"]))) if r["kind"] == "issues" else r["content"], "ts": r["ts"]} for r in rows]})
 
 
 async def api_chat_reset(request: Request) -> Response:
     pid = request.path_params["pid"]
-    x("DELETE FROM chat WHERE project_id=?", (pid,))
+    x("DELETE FROM chat WHERE project_id=? AND thread=?", (pid, open_chat(pid)))
     x("UPDATE projects SET claude_session=NULL WHERE id=?", (pid,))
     x("DELETE FROM settings WHERE key IN (?,?)", (f"usage.{pid}", f"ask.{pid}"))
     return JSONResponse({"ok": True})
@@ -6104,6 +6221,7 @@ def build_control_app() -> Starlette:
         Route("/api/projects/{pid}/secrets", api_secrets, methods=["POST"]),
         Route("/api/projects/{pid}/chat", api_chat, methods=["POST"]),
         Route("/api/projects/{pid}/chat/history", api_chat_history),
+        Route("/api/projects/{pid}/chats", api_chats, methods=["GET", "POST"]),
         Route("/api/projects/{pid}/usage", api_usage),
         Route("/api/projects/{pid}/care", api_care),
         Route("/api/projects/{pid}/care/{act}", api_care, methods=["POST"]),

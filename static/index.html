@@ -71,7 +71,7 @@ details.steps{color:var(--mute);font-size:13px}
 .body{overflow:auto;flex:1;padding:16px}
 .fix{background:var(--raise);border:1px solid var(--line);border-radius:10px;margin-bottom:14px;overflow:hidden;scroll-margin:12px}
 .fix>div{padding:11px 13px}.fix .top{display:flex;gap:10px;align-items:flex-start}.fix .top>div{flex:1;min-width:0}
-.fix .path{overflow-wrap:anywhere;color:var(--mute)}
+.fix .path{overflow-wrap:anywhere;color:var(--mute)}.fxg{display:flex;align-items:center;gap:8px;margin:22px 0 10px;font-size:13px;--c:var(--mute);--bgc:var(--soft)}.fxg:first-child{margin-top:0}.fxg span{padding:3px 10px;border-radius:999px;background:var(--bgc);color:var(--c);font-weight:600}.fxg b{font-weight:600;color:var(--mute)}.fix{border-left:4px solid var(--line2)}.fxg.pending{--c:var(--warnink);--bgc:var(--warn)}.fix.pending{border-left-color:var(--amber)}.fxg.conflict{--c:var(--delink);--bgc:var(--del)}.fix.conflict{border-left-color:var(--red)}.fxg.approved{--c:var(--addink);--bgc:var(--add)}.fix.approved{border-left-color:var(--addink)}
 .fix .why{padding-top:0}
 .fix .acts{display:flex;gap:8px;border-top:1px solid var(--line);align-items:center}
 .fix>.code{padding:0}
@@ -187,7 +187,7 @@ a.btn.go-gh{background:var(--fill);border-color:var(--fill);color:var(--on)}
 .found,.review{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--raise)}.found h3,.review h3{font-size:15px}.found .areas{margin:10px 0}.found .areas:empty{display:none}.tagb{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;min-height:30px;padding:2px 10px}.found summary .mk,.issue summary .mk{margin-top:6px}.found.old{padding:8px 14px}.found.old>summary{cursor:pointer;font-size:13px}
 .review{border-color:var(--accent);padding:0;overflow:hidden;scroll-margin:12px}.review>.top{padding:14px 16px}.review .sure{padding:0 16px 14px}.review .sure p{margin-bottom:8px}.fx{border-top:1px solid var(--line)}
 .fxh{display:flex;align-items:center;gap:10px;width:100%;text-align:left;white-space:normal;border:0;border-radius:0;background:none;padding:12px 16px}.fxh b,.fix .top b{font-weight:600;display:block;font-size:14.5px;margin-top:3px}.fxh[aria-expanded=true] .down{transform:rotate(225deg)}.kind{display:flex;align-items:center;gap:9px;font-size:12.5px;color:var(--mute)}
-.fxb{padding:0 16px 14px}.fxb>*+*{margin-top:12px}.fix>.fxb{padding:0 13px 13px}.say h4{margin:0 0 2px;font-size:12.5px;font-weight:600;color:var(--mute)}.say p{max-width:68ch;overflow-wrap:anywhere}.fxb .code{border:1px solid var(--line);border-radius:8px;margin-top:8px}.fxb .path{margin:8px 0 4px;overflow-wrap:anywhere}
+.fxb{padding:0 16px 14px}.fxb>*+*{margin-top:12px}.fix>.fxb{padding:0 13px 13px}.say h4{margin:0 0 2px;font-size:12.5px;font-weight:600;color:var(--mute)}.say p{max-width:68ch;overflow-wrap:anywhere}.say{border-left:3px solid var(--line2);padding-left:10px}.say h4{display:inline-block;padding:1px 8px;border-radius:6px;background:var(--soft);margin-bottom:4px}.say.wrong{border-color:var(--red)}.say.wrong h4{background:var(--del);color:var(--delink)}.say.why{border-color:var(--amber)}.say.why h4{background:var(--warn);color:var(--warnink)}.say.better{border-color:var(--addink)}.say.better h4{background:var(--add);color:var(--addink)}.fxb .code{border:1px solid var(--line);border-radius:8px;margin-top:8px}.fxb .path{margin:8px 0 4px;overflow-wrap:anywhere}
 .fx .acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 16px;background:var(--raise2);border-top:1px solid var(--line)}.fix .acts{flex-wrap:wrap}.fix .top .grow{min-width:0}
 .ba{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ba>div{background:var(--raise);border:1px solid var(--line);border-radius:8px;padding:8px 11px;overflow-wrap:anywhere}@media(max-width:560px){.ba{grid-template-columns:1fr}}
 .mid{text-align:center}.scan .working{min-width:0;overflow-wrap:anywhere}
@@ -208,7 +208,7 @@ dialog p+.res,#pane h3+.res{margin-top:10px}
 .board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}.board button{min-width:0;white-space:normal;justify-content:flex-start;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 14px;text-align:left;height:auto;background:none}.board b{font-size:22px;line-height:1.2;font-variant-numeric:tabular-nums}.board span{font-size:13px;color:var(--mute);line-height:1.35}.board button[aria-pressed=true]{background:var(--hover);border-color:var(--accent)}.board button:disabled{opacity:.6}.board .b-done b{color:var(--addink)}
 .issue.done{display:flex;gap:10px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}.issue.done .mk{margin-top:7px;flex:none}.issue.done button{flex:none}.issue.done b{font-weight:500}.again{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}.again span{flex:1 1 220px}
 .soon{margin-top:16px}.soon h4{margin:0;font-size:14px;font-weight:600}.soon>summary{cursor:pointer;padding:6px 0;font-size:14px}.soon>.issue:first-of-type{margin-top:8px}.s0{border-left:3px solid var(--red);padding-left:12px}.s1{border-left:3px solid var(--amber);padding-left:12px}.found>details.soon{border-top:1px solid var(--line);padding-top:8px}.found .end{margin-top:12px}
-.issue .in>p{max-width:68ch}.issue summary{cursor:pointer;min-height:24px}.tech{margin:8px 0 0;padding-left:18px;max-height:280px;overflow:auto}.tech li{margin-top:7px;overflow-wrap:anywhere}.prog{align-items:flex-start;padding:12px 14px}.prog .grow{min-width:0}.prog .meter{margin:9px 0}.quick{margin-top:2px}
+.issue .in>p{max-width:68ch}.issue summary{cursor:pointer;min-height:24px}.tech{margin:8px 0 0;padding-left:18px;max-height:280px;overflow:auto}.tech li{margin-top:7px;overflow-wrap:anywhere}.prog{align-items:flex-start;padding:12px 14px}.prog .grow{min-width:0}.prog .meter{margin:9px 0}.chats{margin:2px 0 6px 12px;padding-left:8px;border-left:1px solid var(--line)}.chatrow{display:flex;align-items:center}.chatrow .item{flex:1;min-width:0}.chats .item{font-size:13px;min-height:30px;padding-block:4px}.chats .newchat{color:var(--accent)}.rmchat{flex:none;padding:0 8px;color:var(--mute)}main.paged #flow,main.paged #log,main.paged #composer{display:none}#page{flex:1;min-height:0;overflow:auto;padding:24px 20px}#page>div{max-width:680px;margin:0 auto}#page h3.sect{margin:24px 0 4px}#page .res{display:flex;gap:12px;align-items:center;padding:13px 0;border-top:1px solid var(--line)}#page .check{margin:14px 0 0}.prow{display:flex;gap:12px;align-items:center;width:100%;text-align:left;white-space:normal;padding:12px 14px;margin-top:10px}.chg{margin:10px 0 6px}.viewer+.chg{margin-top:18px}.ptabs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 16px;padding-bottom:10px;border-bottom:1px solid var(--line)}.ptabs button{border-color:transparent;background:none;color:var(--mute)}.ptabs button[aria-selected=true]{background:var(--tint);color:var(--tintink);font-weight:600}.runs{list-style:none;margin:8px 0;padding:0}.run{display:grid;grid-template-columns:18px 1fr auto;gap:8px;align-items:start;padding:7px 0;border-top:1px solid var(--line)}.run i{font-style:normal;text-align:center}.run.done i{color:var(--accent)}.run b{font-weight:500}.run.waiting,.run.skipped{color:var(--mute)}.run.running b{font-weight:600}.start{margin:18px 0 8px}.quick{margin-top:2px}
 @media(max-width:560px){.board{gap:6px}.board button{padding:9px 10px}.auto{flex-direction:column;align-items:stretch}.hero{grid-template-columns:minmax(0,1fr)}.hero .big{width:100%}.found .top,.review>.top{flex-direction:column}.found .top>button{width:100%;min-height:46px}.issue .flags button{min-height:42px}}
 .body{padding:20px}
 .sec{background:var(--raise);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:0 0 18px}.sec h3{font-size:15px}.sec>:last-child{margin-bottom:0}
@@ -230,6 +230,7 @@ dialog h3.sect{margin:24px 0 4px}dialog .check{margin:14px 0 0}.wait{display:fle
     <header id="head"></header>
     <nav id="flow" aria-label="Steps" hidden></nav>
     <div id="log" tabindex="0" aria-label="Conversation"><div id="thread"></div></div>
+    <div id="page" hidden></div>
     <form id="composer" hidden>
       <div id="tray" class="tray" hidden></div>
       <div id="opts" class="tray" role="group" aria-label="Model and effort" hidden></div>
@@ -239,7 +240,7 @@ dialog h3.sect{margin:24px 0 4px}dialog .check{margin:14px 0 0}.wait{display:fle
         <textarea id="input" rows="1" maxlength="8000" aria-label="Message" placeholder="Ask anything, or say what you want changed"></textarea>
         <div class="row">
           <button type="button" class="chip" data-act="opts" id="aichip" aria-expanded="false"></button>
-          <button type="button" class="chip" data-act="tray" id="fullcheck" aria-expanded="false">Tests<span class="wide"> and ideas</span></button>
+          <button type="button" class="chip" data-act="tray" id="fullcheck" aria-expanded="false">Ideas</button>
           <button type="button" class="chip" data-act="usage" id="usechip" aria-expanded="false" hidden></button>
           <button type="button" class="chip wide" data-act="newchat" id="newchat">New chat</button>
           <button type="button" class="chip" data-act="asklater" id="asklater" hidden></button>
@@ -290,8 +291,9 @@ async function loadProject(withChat) {
   const p = P(), id = S.cur;
   if (!p || p.status !== 'ready') { S.fixes = []; S.report = S.test = S.files = S.care = null; if (withChat) S.msgs = []; return; }
   const u = '/api/projects/' + id;
-  const [f, r, t, l, h, c] = await Promise.all([api('GET', u + '/fixes'), api('GET', u + '/report'), api('GET', u + '/test'), api('GET', u + '/files'), withChat ? api('GET', u + '/chat/history') : null, api('GET', u + '/care')]);
+  const [f, r, t, l, h, c, cs] = await Promise.all([api('GET', u + '/fixes'), api('GET', u + '/report'), api('GET', u + '/test'), api('GET', u + '/files'), withChat ? api('GET', u + '/chat/history') : null, api('GET', u + '/care'), withChat ? api('GET', u + '/chats').catch(() => null) : null]);
   if (S.cur !== id) return;
+  if (withChat) S.chats = cs;
   S.fixes = f.fixes; S.report = r.report; S.test = t.test; S.files = l; S.care = c; if (h) S.msgs = h.messages;
   if (S.file) await loadFile(S.file);
 }
@@ -333,11 +335,11 @@ const fixes = n => `${n} ${n === 1 ? 'fix' : 'fixes'}`;
 const scanning = () => !!(S.care && (S.care.scanning || S.care.running));
 const checked = p => !!(p.has_report || p.tested || (S.care && S.care.scan) || S.fixes.length);
 function flow() { // the way from a test to the live site, always in view
-  const p = P(), el = $('#flow'), on = !!p && p.status === 'ready' && S.loaded; el.hidden = !on; if (!on) return;
+  const p = P(), el = $('#flow'), on = !!p && p.status === 'ready' && S.loaded && !!(S.msgs.length || S.fixes.length || checked(p)); el.hidden = !on; if (!on) return;
   const n = p.fixes.pending || 0, a = p.fixes.approved || 0, go = next(p), bad = p.test && !p.test.stale && !p.test.ok;
-  const steps = [['Test', checked(p), 'tab', 'tests'], ['Fix', a > 0 && !n, n ? 'review' : 'tab', 'fixes', n || ''], ['Check', a > 0 && passed(p), 'tab', 'tests', bad ? 'failed' : ''], ['Go live', !!published(p), 'tab', 'deploy']];
+  const off = busy(p) || scanning(), steps = [['Test', checked(p), 'retest', ''], ['Fix', a > 0 && !n, n ? 'review' : 'tab', 'fixes', n || ''], ['Check', a > 0 && passed(p), 'tab', 'tests', bad ? 'failed' : ''], ['Go live', !!published(p), 'tab', 'deploy']];
   const now = !go ? -1 : {review:1, tofound:1, test:2, scan:0, target:3}[go[1]] ?? (go[2] === 'tests' ? 2 : 3);
-  const h = `<ol>${steps.map(([t, done, act, id, more], i) => i === now ? `<li class="now"><button class="primary" data-act="${go[1]}" data-id="${go[2] || ''}" aria-current="step">${go[0]}</button></li>` : `<li class="${done ? 'done' : ''}"><button data-act="${act}" data-id="${id}"><i aria-hidden="true">${done ? '\u2713' : i + 1}</i>${t}${done ? '<span class="sr"> done</span>' : ''}${more ? ` <span class="cnt">${more}</span>` : ''}</button></li>`).join('')}</ol>`;
+  const h = `<ol>${steps.map(([t, done, act, id, more], i) => i === now ? `<li class="now"><button class="primary" data-act="${go[1]}" data-id="${go[2] || ''}" aria-current="step">${go[0]}</button></li>` : `<li class="${done ? 'done' : ''}"><button data-act="${act}" data-id="${id}" ${act === 'retest' && off ? 'disabled' : ''}><i aria-hidden="true">${done ? '\u2713' : i + 1}</i>${t}${done ? '<span class="sr"> done</span>' : ''}${more ? ` <span class="cnt">${more}</span>` : ''}</button></li>`).join('')}</ol>`;
   if (S.flowHtml !== h) el.innerHTML = S.flowHtml = h;
 }
 function status(p) {
@@ -350,10 +352,21 @@ function status(p) {
 }
 
 /* ---------- left, header, chat */
+function chatRows(p) { // the chats of the project that is open
+  if (p.id !== S.cur || p.status !== 'ready' || !S.chats) return '';
+  const first = (S.msgs.find(m => m.role === 'user') || {}).content;
+  return `<div class="chats">${S.chats.chats.map(c => { const now = c.id === S.chats.current, name = now && !c.at && first ? first.slice(0, 48) : c.title; return `<div class="chatrow"><button class="item" data-act="openchat" data-id="${c.id}" aria-current="${now && !S.page}" title="${esc(name)}"><span class="cut">${esc(name)}</span></button>${now && S.msgs.length ? `<button class="plain rmchat" data-act="askrmchat" data-id="${c.id}" aria-label="Delete this chat" title="Delete this chat">\u00d7</button>` : ''}</div>`; }).join('')}<button class="item newchat" data-act="newchat">+ New chat</button></div>`;
+}
+async function chatDo(body) {
+  const id = S.cur; S.page = null;
+  try { await api('POST', `/api/projects/${id}/chats`, body); } catch (e) { toast(e.message); render(); return; }
+  if (S.cur !== id) return;
+  S.msgs = []; S.fxOpen = null; S.allFixes = false; S.confirm = null; $('#app').classList.remove('side'); await refresh(true); thread(true);
+}
 function side() {
   $('#side').innerHTML = `<div class="name"><span class="logo"><img src="/brand/ark-mark.svg" alt="ARK"></span><span>CAH<small>Code Analyzer and Helper</small></span></div><button data-act="new">New project</button>
-  <div class="list"><h2>Projects</h2>${S.projects.map(p => `<button class="item" data-act="project" data-id="${esc(p.id)}" aria-current="${p.id === S.cur}"><span class="cut">${esc(p.name)}</span><span class="small mute">${status(p)}</span></button>`).join('') || '<p class="small mute" style="padding:4px 10px">None yet</p>'}</div>
-  ${P() ? '<button class="item" data-act="settings">Project settings</button>' : ''}
+  <div class="list"><h2>Projects</h2>${S.projects.map(p => `<button class="item" data-act="project" data-id="${esc(p.id)}" aria-current="${p.id === S.cur}"><span class="cut">${esc(p.name)}</span><span class="small mute">${status(p)}</span></button>${chatRows(p)}`).join('') || '<p class="small mute" style="padding:4px 10px">None yet</p>'}</div>
+  ${S.projects.length ? `<button class="item" data-act="settings" aria-current="${!!S.page}">Project settings</button>` : ''}
   <button class="item" data-act="ai"><span>AI connection</span><span class="small mute cut">${esc(aiReady() ? aiName() : 'Not connected')}</span></button>
   <button class="item" data-act="theme">Switch light or dark</button>`;
 }
@@ -362,6 +375,7 @@ const ICON = {file:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11.5 2
 function head() {
   flow();
   const p = P();
+  if (S.page) { $('#head').innerHTML = '<button class="menu" data-act="menu">Menu</button><h1 class="cut">Project settings</h1>'; return; }
   $('#head').innerHTML = `<button class="menu" data-act="menu">Menu</button><h1 class="cut">${esc(p ? p.name : 'Code Analyzer and Helper')}</h1>${p && p.status === 'ready' ? `<button class="branch" data-act="branches" title="The version of the project you work on"><span class="sr">Version: </span><span class="cut">${esc(p.branch || 'One version')}</span><i class="down" aria-hidden="true"></i></button>` : ''}<span class="grow"></span>
   ${p && p.alerts ? `<button class="alerts" data-act="tab" data-id="health">${p.alerts}<span class="wd"> ${p.alerts === 1 ? 'alert' : 'alerts'}</span></button>` : ''}${p && p.status === 'ready' ? `<div class="views"><button data-act="preview" aria-pressed="${paneIs('preview')}">Preview</button><button class="ib" data-act="files" aria-pressed="${paneIs('files')}" aria-label="Files" title="Files">${ICON.file}</button><button class="ib" data-act="toggle" aria-pressed="${paneIs('details')}" aria-label="Tests, results, fixes and deploy" title="Tests, results, fixes and deploy">${ICON.list}</button></div>` : ''}`;
 }
@@ -381,6 +395,7 @@ function md(src) {
   }).join('');
 }
 const LABEL = {pending:'Waiting for you', approved:'Done', rejected:'Left as it was', conflict:'No longer fits'};
+const FXGROUP = {pending:'Waiting for your yes', conflict:'No longer fits', approved:'Done', rejected:'Left as it was'};
 const issueOf = f => ((S.report || {}).issues || []).find(i => i.fix_id === f.id);
 const info = f => f.info || {}, isNew = f => /^--- \/dev\/null/.test(f.diff || '');
 const title = f => info(f).title || (issueOf(f) || {}).title || firstLine(f.explanation);
@@ -400,9 +415,9 @@ function beforeAfter(f) { // when a change is about words people read, show the 
   return `<div class="ba"><div><span class="small mute">Before</span><p>${esc(x) || '<span class="mute">Nothing</span>'}</p></div><div><span class="small mute">After</span><p>${esc(y)}</p></div></div>`;
 }
 function fixBody(f) { // what, why and what for, for somebody who does not read code
-  const n = info(f), i = issueOf(f), part = (h, t) => t ? `<div class="say"><h4>${h}</h4><p>${esc(t)}</p></div>` : '';
-  return (n.cause ? part('What is wrong', n.problem) + part('Why it happens', n.cause) + part('What gets better', n.help)
-      : part('What is wrong', i ? i.problem : '') + part('What the AI wrote', f.explanation) + `<p><button class="link" data-act="explain" ${aiReady() && !busy(P()) ? '' : 'disabled'}>Explain it in simple words</button></p>`)
+  const n = info(f), i = issueOf(f), part = (h, t, c = '') => t ? `<div class="say ${c}"><h4>${h}</h4><p>${esc(t)}</p></div>` : '';
+  return (n.cause ? part('What is wrong', n.problem, 'wrong') + part('Why it happens', n.cause, 'why') + part('What gets better', n.help, 'better')
+      : part('What is wrong', i ? i.problem : '', 'wrong') + part('What the AI wrote', f.explanation) + `<p><button class="link" data-act="explain" ${aiReady() && !busy(P()) ? '' : 'disabled'}>Explain it in simple words</button></p>`)
     + (parts(f).length > 1 ? '' : beforeAfter(f)) + (f.note ? `<div class="note">${esc(f.note)}</div>` : '')
     + `<details class="more" data-k="code${f.id}"><summary class="small">For a developer: the exact change</summary><p class="small mute mono path">${esc(f.file)}${isNew(f) ? ' (new file)' : ''}</p>${n.cause ? `<p class="small">${esc(f.explanation)}</p>` : ''}${diff(f.diff)}${parts(f).slice(1).map(x => `<p class="small mute mono path">${esc(x.file)}${isNew(x) ? ' (new file)' : ''}</p>${diff(x.diff)}`).join('')}</details>`;
 }
@@ -474,15 +489,16 @@ function board(l, key) { // what was found, what waits for a yes, what is fixed
       : at === 'wait' ? `<p class="small mute end">The AI prepared these. Nothing changes until you say yes.</p>${wait.map(line).join('')}`
       : `<p class="small mute end">${done.some(e => e.status) ? 'You can undo each change.' : ''}</p>${done.map(x => x.status ? line(x) : `<div class="issue done">${mark(x.area)}<div class="grow"><b>${esc(x.title)}</b><p class="small mute">No longer found in the last test.</p></div></div>`).join('') || '<p class="mute">Nothing yet.</p>'}`);
 }
-const again = () => `<div class="again"><span class="small mute">${autoText()}</span><button class="plain" data-act="scan" data-id="all" ${busy(P()) || scanning() ? 'disabled' : ''}>Test again</button><button class="plain" data-act="schedule">${autoOn() ? 'Change automatic tests' : 'Test automatically'}</button></div>`;
 function issuesCard(m, n, latest) {
   const d = readScan(m.content); if (!d) return '';
   const names = d.areas ? ' for ' + d.areas.map(a => '\u201c' + AREAS[a] + '\u201d').join(', ') : '';
-  if (!d.total) return `<div class="good" style="margin:0">${d.from === 'tests' ? `Everything still works after your changes.<br><span class="small">${esc(d.note || '')}</span>` : `All good${esc(names)}. Nothing to fix.${gained(d)}`}${latest && d.from !== 'tests' ? again() : ''}</div>`;
+  const ran = d.ran || [], did = ran.filter(r => r.state === 'done').length, not = ran.length - did;
+  if (ran.length && !did && !d.total) return `<div class="note" style="margin:0"><b>Nothing could be tested, so this says nothing about your project yet.</b><br>${ran.some(r => /Docker/.test(r.note)) ? 'Docker, a free program the tests run in, is not running on this computer. Start it, then test again.' : 'Press Tools used to see why.'}</div>`;
+  if (!d.total) return `<div class="good" style="margin:0">${d.from === 'tests' ? `Everything still works after your changes.<br><span class="small">${esc(d.note || '')}</span>` : not ? `Nothing to fix in what was tested${esc(names)}. ${plural(not, 'check')} could not run.${gained(d)}` : `All good${esc(names)}. Nothing to fix.${gained(d)}`}</div>`;
   const l = entries(d.items, d.words, d.at), left = l.filter(e => e.state === 'open'), head = d.from === 'tests' ? 'Your changes broke something' : 'Here is what I found';
   if (!latest) return `<details class="found old" data-k="old${n}"><summary>${head}: ${things(l.length)}${esc(names)} <span class="mute">${when(d.at)}</span></summary>${l.map(e => issueRow(e, 'is' + n)).join('')}</details>`;
   const act = !left.length || asking() ? '' : aiReady() ? `<button class="primary" data-act="solve" data-id="${d.areas && d.areas.length === 1 ? d.areas[0] : 'all'}" ${canTalk() ? '' : 'disabled'}>${left.length === 1 ? 'Fix it for me' : 'Fix everything for me'}</button>` : '<button class="primary" data-act="ai">Connect an AI to fix this</button>';
-  return `<section class="found"><div class="top"><div><h3>${head}${esc(names)}</h3><p>${inShort(l)}</p>${gained(d)}</div>${act}</div>${d.from === 'tests' ? issueList(l, 'is' + n) : board(l, 'is' + n) + again()}</section>`;
+  return `<section class="found"><div class="top"><div><h3>${head}${esc(names)}</h3><p>${inShort(l)}</p>${gained(d)}</div>${act}</div>${d.from === 'tests' ? issueList(l, 'is' + n) : board(l, 'is' + n)}</section>`;
 }
 const badge = f => `<span class="badge ${f.status}">${LABEL[f.status]}</span>`;
 const AREAS = {security:'Safety', seo:'Found on Google', crawlers:'Search and AI access', speed:'Speed', accessibility:'Easy for everyone', bugs:'Works properly', design:'Look and layout'};
@@ -490,7 +506,7 @@ const readJSON = (k, d) => { try { return JSON.parse(store.get(k)) || d; } catch
 const FLAGS = Object.assign({areas:Object.keys(AREAS), fixes:true, important_only:false, folder:''}, readJSON('acf_flags', {}));
 FLAGS.areas = FLAGS.areas.filter(a => AREAS[a]);
 if (FLAGS.v !== 2) { if (!FLAGS.areas.includes('design')) FLAGS.areas.push('design'); FLAGS.v = 2; FLAGS.tools = true; }
-if (FLAGS.auto === undefined) FLAGS.auto = true;
+for (const k of ['fixes', 'auto']) { const was = FLAGS[k]; delete FLAGS[k]; Object.defineProperty(FLAGS, k, {get:() => { const v = store.get(`acf_${k}:${S.cur}`); return v == null ? was !== false : v === '1'; }, set:v => { if (S.cur) store.set(`acf_${k}:${S.cur}`, v ? '1' : '0'); }}); } // each project keeps its own
 const PROMPTS = {
   'Improve what is there':[
     ['What should I improve first?', 'Look at this project as its owner would: security, how people find it, speed, look and what does not work. Name the five things that would help most, why each one matters and what it takes. Then ask me which ones to do.'],
@@ -510,52 +526,29 @@ const PROMPTS = {
     ['Change the look\u2026', 'Change how [page or element] looks: [what you want]. Keep the rest of the style, and check it on a computer and on a phone.'],
     ['Explain my project', 'Explain in plain words what this project does, what its main parts are and what I should know as its owner. Do not propose any changes.']]
 };
-const TESTS = {security:['Safety', 'Can strangers get in, or see what they should not?'], seo:['Found on Google', 'Do search engines understand what you offer?'], crawlers:['Search and AI access', 'May Google and assistants like ChatGPT read your pages?'], speed:['Speed', 'How long do visitors wait?'], accessibility:['Easy for everyone', 'Can people with poor sight or other limits use it?'], bugs:['Works properly', 'Do all pages, links and functions work?'], design:['Look and layout', 'Does it fit on a computer and on a phone?']};
-const API_ASKS = {speed:'How fast does it answer?', bugs:'Does every address give a proper answer?'};
 const fitAreas = () => ((S.care || {}).fit || {}).areas || Object.keys(AREAS), onlyCode = () => { const f = (S.care || {}).fit; return !!f && !f.all && ['api', 'code'].includes(f.kind); };
-const fitTests = () => fitAreas().map(k => [k, [TESTS[k][0], onlyCode() && API_ASKS[k] || TESTS[k][1]]]);
 const fresh = k => !!((S.care || {}).fresh || {})[k], allFresh = () => !!(S.care || {}).scan && fitAreas().every(fresh); // nothing has changed since, so testing again would find the same
-function kindLine() { // why some tests are not shown
-  const f = (S.care || {}).fit || {}; if (!['api', 'code'].includes(f.kind)) return '';
-  const what = f.kind === 'api' ? 'This is an API, which other programs use' : 'This project has no pages';
-  return `<p class="small mute fits">${f.all ? `${what}. All tests are shown anyway.` : `${what}, so tests for pages are hidden.`} <button class="link" data-act="alltests" data-id="${f.all ? '' : 1}">${f.all ? 'Show only what fits' : 'Show all tests'}</button></p>`;
-}
 const readScan = t => { try { return JSON.parse(t); } catch { return null; } };
 const mine = () => readJSON('acf_prompts', []);
 const HOW = {ask:'Ask me first', instant:'Just do it', report:'Only tell me'};
 const HOWTEXT = {ask:'You say yes or no to each change.', instant:'Changes are made at once. You can undo each one, and your live site stays as it is.', report:'You get a list of what could be better. In the chat, you say yes or no to each change.'};
 const how = () => !FLAGS.fixes ? 'report' : S.care && S.care.changes === 'instant' ? 'instant' : 'ask';
-const openIn = k => new Set(((S.care || {}).open || []).filter(i => i.area === k).map(i => i.kind || i.id)).size;
 const grade = v => v < 50 ? 'bad' : v < 75 ? 'mid' : 'fine', verdict = v => v < 50 ? 'Needs work' : v < 75 ? 'Could be better' : v < 95 ? 'Good' : 'Very good';
-function testTiles() {
-  const s = (S.care || {}).scan, off = busy(P()) || scanning();
-  return `<div class="tiles">${fitTests().map(([k, [n, what]]) => { const v = s && s.scores[k], c = openIn(k), done = v != null && fresh(k); return `<button class="tile" data-act="${done ? 'tab' : 'scan'}" data-id="${done ? 'health' : k}" ${off && !done ? 'disabled' : ''}><span class="atag">${mark(k)}${n}</span>${v == null ? '' : `<span class="score ${grade(v)}">${verdict(v)}</span>`}<span class="small mute">${v == null ? what : `${v} of 100${c ? ', ' + things(c) + ' to fix' : ''}`}</span></button>`; }).join('')}</div>`;
-}
 const autoKinds = () => { const s = (S.care || {}).schedule; return s ? ['security', 'seo'].filter(k => s[k].every !== 'off') : []; }, autoOn = () => autoKinds().length > 0;
 function autoText() { // in words, when the app tests by itself
   const s = (S.care || {}).schedule, on = autoKinds(); if (!on.length) return 'You start the tests yourself.';
   const k = on.reduce((a, b) => s.next[b] < s.next[a] ? b : a), same = on.every(x => s[x].every === s[k].every);
   return `Tested automatically ${same ? {day:'every day', week:'every week', month:'every month'}[s[k].every] : 'at the times you chose'}. Next: ${new Date(s.next[k] * 1000).toLocaleString([], {weekday:'long', day:'numeric', month:'long', hour:'numeric', minute:'2-digit'})}.`;
 }
-function hero() { // one button for everything
-  const s = (S.care || {}).scan, off = busy(P()) || scanning(), ai = aiReady();
-  return `<div class="hero"><div><h3>${allFresh() ? 'Your project is tested' : s ? 'Test your project again' : 'Find out how your project is doing'}</h3><p class="mute">${allFresh() ? `Nothing has changed since ${when(s.created)}.` : `One click tests ${onlyCode() ? 'safety, speed and whether it all works' : 'safety, Google, speed and whether it all works'}.`}</p></div>${allFresh() ? '<button type="button" data-act="tab" data-id="health">See the results</button>' : `<button type="button" class="primary big" data-act="scan" data-id="all" ${off ? 'disabled' : ''}>Test my project</button>`}
-  <div class="auto"><div><b>${autoOn() ? 'Automatic tests are on' : 'Or let it run by itself'}</b><p class="small mute">${autoOn() ? autoText() : 'You are told what is new. Nothing changes without your yes.'}</p></div><button type="button" data-act="schedule">${autoOn() ? 'Change' : 'Test automatically'}</button></div>
-  ${s ? '' : `<ol class="how"><li><b>Testing</b> only looks. It changes nothing.</li><li><b>You get a list</b> in simple words, the most important first.</li><li>${ai && FLAGS.auto && how() !== 'report' ? '<b>The AI prepares the fixes.</b> You say yes or no to each one.' : '<b>One click</b> lets the AI fix what you choose.'}</li></ol>`}</div>`;
-}
 const fitsAsk = t => !onlyCode() || !/Google|AI answers|phones|page|section|contact|texts|words|the look/i.test(t);
 function trayHTML() {
   const card = (g, i, t, x, own) => `<div class="prompt"><button data-act="${/\[[^\]]+\]/.test(x) || own ? 'prompt' : 'ask'}" data-id="${g}:${i}"><span>${esc(t)}</span></button>${own ? `<button class="plain rm" data-act="rmprompt" data-id="${i}" aria-label="Remove saved message ${esc(t)}">Remove</button>` : ''}</div>`;
-  const own = mine(), ideas = (S.care || {}).ideas || [], off = busy(P()) || scanning();
-  const G = Object.entries(PROMPTS), group = ([h, l], g) => l.some(([t]) => fitsAsk(t)) ? `<h3>${h}</h3><div class="prompts">${l.map(([t, x], i) => fitsAsk(t) ? card(g, i, t, x) : '').join('')}</div>` : '', tested = !!(S.care || {}).scan;
-  return `${hero()}${tested ? `<h3>How it is doing</h3>${testTiles()}` : `<details class="more" data-k="one"><summary>Test only one thing</summary>${testTiles()}</details>`}
-  ${ideas.length ? `<h3>Ideas for this project</h3><div class="prompts">${ideas.slice(0, 4).map((x, i) => card('idea', i, x.title, x.prompt)).join('')}</div>` : ''}
+  const own = mine(), ideas = (S.care || {}).ideas || [];
+  const G = Object.entries(PROMPTS), group = ([h, l], g) => l.some(([t]) => fitsAsk(t)) ? `<h3>${h}</h3><div class="prompts">${l.map(([t, x], i) => fitsAsk(t) ? card(g, i, t, x) : '').join('')}</div>` : '';
+  return `  ${ideas.length ? `<h3>Ideas for this project</h3><div class="prompts">${ideas.slice(0, 4).map((x, i) => card('idea', i, x.title, x.prompt)).join('')}</div>` : ''}
   <details class="more" data-k="asks"><summary>More things you can ask for</summary>${ideas.length > 4 ? `<h3>More ideas for this project</h3><div class="prompts">${ideas.slice(4).map((x, i) => card('idea', i + 4, x.title, x.prompt)).join('')}</div>` : ''}${G.map((x, g) => group(x, g)).join('')}<p class="small mute" style="margin-top:12px">A click starts right away. The ones that end in \u2026 go into the message box first, so you can fill them in. <button type="button" class="link" data-act="saveprompt">Save the message I typed</button></p></details>
   ${own.length ? `<h3>Your saved messages</h3><div class="prompts">${own.map((x, i) => card('own', i, x, x, true)).join('')}</div>` : ''}
-  <details class="more" data-k="opt"><summary>Settings and a closer look</summary>
-  <h3>When the AI wants to change something</h3><div class="flags">${Object.entries(HOW).map(([k, v]) => `<label class="flag"><input type="radio" name="how" value="${k}" ${how() === k ? 'checked' : ''}>${v}</label>`).join('')}</div><p class="small mute" style="margin:6px 0 0">${HOWTEXT[how()]}</p>
-  <h3>A closer look</h3><p class="small mute" style="margin-bottom:10px">The AI goes through your whole project by itself, looks things up online and writes a report. It takes longer and uses more of your AI plan.</p><div class="flags">${fitAreas().map(k => [k, AREAS[k]]).map(([k, v]) => `<label class="flag"><input type="checkbox" data-area="${k}" ${FLAGS.areas.includes(k) ? 'checked' : ''}>${mark(k)}${v}</label>`).join('')}</div><div class="flags" style="margin-top:8px"><label class="flag"><input type="checkbox" data-flag="important_only" ${FLAGS.important_only ? 'checked' : ''}>Only what is important</label></div>
-  <div class="go"><label class="field"><span>Only this part (a folder)</span><input data-flag="folder" value="${esc(FLAGS.folder)}" placeholder="Whole project" autocomplete="off"></label><button type="button" data-act="check" ${FLAGS.areas.length && !off ? '' : 'disabled'}>Take a closer look</button></div></details>`;
+`;
 }
 function tray() { const t = $('#tray'), on = S.tray && !$('#thread .tray'); t.hidden = !on; $('#fullcheck').setAttribute('aria-expanded', !!on); t.innerHTML = on ? trayHTML() : ''; }
 const canAsk = p => !!p && p.status === 'ready' && aiReady();
@@ -564,12 +557,38 @@ function setup(p) { // both steps must be done before the AI can be asked anythi
   const step = (done, name, text, act, label, first) => `<li class="need ${done ? 'done' : ''}"><div><b>${name}</b><p class="small mute">${text}</p></div>${done ? '<span class="badge approved">Done</span>' : act ? `<button class="${first ? 'primary' : ''}" data-act="${act}">${label}</button>` : ''}</li>`;
   return `<div class="empty"><h2>${p ? 'Finish setting up ' + esc(p.name) : 'Two steps before you start'}</h2><p class="mute">After that you can test your project and ask for changes.</p><ol class="needs">
   ${step(ai, 'Connect an AI', ai ? esc(aiName()) : 'Your Claude, ChatGPT or Gemini account. It explains what is found and makes the fixes.', 'ai', 'Connect', true)}
-  ${step(code, 'Add a project', code ? esc(p.repo_url) : bad ? esc(p.error || 'Your project could not be copied. Remove it and add it again.') : p ? 'Your project is being copied. This can take a few minutes.' : 'From GitHub, or a folder on this computer.', bad ? 'settings' : p ? '' : 'new', bad ? 'Project settings' : 'Add project', ai)}</ol></div>`;
+  ${step(code, 'Add a project', code ? esc(p.repo_url) : bad ? esc(p.error || 'Your project could not be copied. Remove it and add it again.') : p ? 'Your project is being copied. This can take a few minutes.' : 'From GitHub, or a folder on this computer.', bad ? 'onesettings' : p ? '' : 'new', bad ? 'Project settings' : 'Add project', ai)}</ol></div>`;
 }
 const QUICK = ['What should I do next?', 'Explain that in simpler words'];
+const RUNMARK = {done:'\u2713', running:'\u2022', waiting:'\u25cb', skipped:'\u2013', failed:'!'};
+const outcome = r => r.state === 'done' ? (r.found ? `${r.found} found` : 'Nothing found') : {running:'Testing now', waiting:'Waiting', skipped:'Skipped', failed:'Did not work'}[r.state];
+const runList = l => `<ul class="runs">${l.map(r => `<li class="run ${r.state}"><i aria-hidden="true">${RUNMARK[r.state]}</i><span><b>${esc(r.does)}</b><br><span class="small mute">${r.where ? `In ${esc(r.where)}, using` : 'Using'} ${esc(r.tool)}${r.note ? '. ' + esc(r.note) : ''}</span></span><span class="small">${outcome(r)}</span></li>`).join('')}</ul>`;
+const lastFound = tests => { // the newest list of findings, from a test or from the check after changes
+  const i = S.msgs.findLastIndex(m => m.kind === 'issues' && /"from": ?"tests"/.test(m.content) === tests), d = i < 0 ? null : readScan(S.msgs[i].content);
+  return d ? {i, d, m:S.msgs[i]} : null;
+};
+const withRan = d => d.from === 'tools' && !d.ran ? {...d, ran:usedRows()} : d; // lists saved before the tools were noted
+const nothingRan = d => !d.total && !!(d.ran || []).length && !d.ran.some(r => r.state === 'done');
+function foundLine(m, latest) { // in the chat: that the newest test is done, and where to look
+  let d = latest && readScan(m.content); if (!d) return '';
+  d = withRan(d);
+  const k = d.total ? entries(d.items, d.words, d.at).length : 0;
+  const said = nothingRan(d) ? 'Nothing could be tested' : d.from === 'tests' ? (d.total ? 'Your changes broke something' : 'Everything still works after your changes') : `Test finished: ${k ? things(k) + ' to look at' : 'nothing to fix'}`;
+  return `<div class="scan"><span class="small">${said}</span><button data-act="tab" data-id="health">See results</button></div>`;
+}
+function usedRows() { // every check of the last test: as the app tells it, or else from its message or the saved test
+  const c = S.care || {}, s = c.scan, f = lastFound(false); if (!s) return [];
+  if (c.found && c.found.ran && c.found.ran.length) return c.found.ran;
+  if (f && f.d.from === 'tools' && f.d.ran && f.d.at >= s.created) return f.d.ran;
+  return Object.entries(s.tools || {}).map(([id, v]) => { const x = (c.tools || []).find(y => y.id === id) || {}; return {does:x.does || id, tool:x.label || id, where:'', state:v.ok ? 'done' : v.ok === false ? 'failed' : 'skipped', found:v.found || 0, note:v.ok ? '' : v.note || ''}; });
+}
+function usedDialog() {
+  const l = usedRows(), used = l.filter(r => r.state === 'done'), not = l.filter(r => r.state !== 'done');
+  show(`<h2>Tools used</h2><p class="mute">${used.length ? `In the test of ${when(S.care.scan.created)}.` : 'No tool could run in the last test.'}</p>${used.length ? runList(used) : ''}${not.length ? `<details class="more" data-k="notrun" ${used.length ? '' : 'open'}><summary class="small">${plural(not.length, 'check')} could not run</summary>${runList(not)}</details>` : ''}<p class="small"><button type="button" class="link" data-act="tools">Turn a tool on or off</button></p><div class="foot"><button data-act="dlgclose">Close</button></div>`);
+}
 function testing() { // what is happening now, and how far it is
   const c = S.care, g = c.progress, v = g && g[1] ? Math.round(100 * g[0] / g[1]) : 0;
-  return `<div class="scan prog"><div class="grow"><p class="working">${esc(c.scanning || 'Running the planned check')}</p>${g ? `<div class="meter" role="progressbar" aria-label="Test" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${v}"><i style="width:${Math.max(4, v)}%"></i></div>` : ''}<p class="small mute">Testing only looks and changes nothing. You can do something else in the meantime.</p></div>${c.scanning && !busy(P()) ? '<button data-act="stopscan">Stop</button>' : ''}</div>`;
+  return `<div class="scan prog"><div class="grow"><p class="working">${esc(c.scanning || 'Running the planned check')}</p>${g ? `<div class="meter" role="progressbar" aria-label="Test" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${v}"><i style="width:${Math.max(4, v)}%"></i></div>` : ''}${(c.checks || []).length ? runList(c.checks) : ''}<p class="small mute">Testing only looks and changes nothing. You can do something else in the meantime.</p></div>${c.scanning && !busy(P()) ? '<button data-act="stopscan">Stop</button>' : ''}</div>`;
 }
 function thread(stick) {
   const p = P(), log = $('#log'), open = new Set([...document.querySelectorAll('#thread details[open]')].map(d => d.dataset.k));
@@ -578,7 +597,8 @@ function thread(stick) {
   else if (!p || p.status !== 'ready' || (!aiReady() && !S.msgs.length && !S.fixes.length)) h = setup(p);
   else if (!S.care) h = '<p class="mute">Loading</p>';
   else {
-    const known = whole(S.fixes).filter(f => f.status !== 'pending').sort((a, b) => (a.decided || a.created) - (b.decided || b.created)), used = new Set(), M = S.msgs;
+    const chat = (S.chats || {}).current || 0, since = !chat ? 0 : S.msgs[0] ? S.msgs[0].ts : Infinity;
+    const known = whole(S.fixes).filter(f => f.status !== 'pending' && (f.decided || f.created) >= since).sort((a, b) => (a.decided || a.created) - (b.decided || b.created)), used = new Set(), M = S.msgs;
     const cards = until => {
       const list = known.filter(f => !used.has(f.id) && (f.decided || f.created) < until); list.forEach(f => used.add(f.id));
       const show = S.allFixes ? list : list.slice(0, 5);
@@ -594,8 +614,8 @@ function thread(stick) {
         h += `<details class="steps" data-k="s${at}" ${open.has('s' + at) ? 'open' : ''}><summary class="${live ? 'working' : ''}">${live ? esc(items.at(-1)) : plural(items.length, 'step')}</summary><ol>${items.map(x => `<li>${esc(x)}</li>`).join('')}</ol></details>`;
       } else if (m.kind === 'error') h += `<div class="failmsg">${esc(m.content)}${/no AI is connected|limit|quota|credit|signed (in|out)|log ?in|authenticat/i.test(m.content) ? '<div style="margin-top:8px"><button data-act="ai">Open AI connection</button></div>' : ''}</div>`;
       else if (m.kind === 'compact') { const [a, ...r] = m.content.split('\n\n'), t = r.join('\n\n'); h += t ? `<details class="steps compacted" data-k="c${i}" ${open.has('c' + i) ? 'open' : ''}><summary>${esc(a)}</summary><div class="small">${md(t)}</div></details>` : `<p class="small mute">${esc(a)}</p>`; }
-      else if (m.kind === 'scan') { const x = readScan(m.content); if (x) h += `<div class="scan"><span class="small">${Object.keys(AREAS).filter(k => k in x.scores).map(k => `${AREAS[k]} <b>${x.scores[k]}</b>${x.before && x.before[k] != null && x.before[k] !== x.scores[k] ? ` <span class="mute">was ${x.before[k]}</span>` : ''}`).join(' · ') || 'No scores yet'}</span><button data-act="tab" data-id="health">See the results</button></div>`; }
-      else if (m.kind === 'issues') h += cards(m.ts) + issuesCard(m, i, newest.has(i) && i > moved);
+      else if (m.kind === 'scan') { if (readScan(m.content)) h += '<div class="scan"><span class="small">Test finished</span><button data-act="tab" data-id="health">See results</button></div>'; }
+      else if (m.kind === 'issues') h += cards(m.ts) + foundLine(m, newest.has(i) && i > moved);
       else if (m.kind === 'branch') h += `<p class="small mute mid">${esc(m.content)}</p>`;
       else if (m.kind === 'stopped') h += '<p class="mute">Stopped.</p>';
       else h += `<div class="ai">${md(m.content)}</div>`;
@@ -606,8 +626,7 @@ function thread(stick) {
     if (scanning() && !busy(p)) h += testing();
     const end = M.at(-1); if (end && end.role !== 'user' && (!end.kind || end.kind === 'msg') && canTalk() && !asking()) h += `<div class="flags quick">${QUICK.map((q, i) => `<button data-act="quick" data-id="${i}">${q}</button>`).join('')}</div>`;
     if (!aiReady() && !busy(p)) h += '<div class="note needai"><span>No AI is connected. Connect one to continue.</span><button class="primary" data-act="ai">Connect an AI</button></div>';
-    if (M.length && !checked(p) && !busy(p) && !scanning() && !asking() && M.filter(m => m.role === 'user').length < 2 && !M.some(m => m.kind === 'issues')) h += `<div class="tray">${trayHTML()}</div>`;
-    if (!M.length && !S.fixes.length && !busy(p) && !scanning()) { const w = S.care.brief && S.care.brief.parts.what; h = `<div class="empty"><h2>${esc(p.name)}</h2><p class="mute lead">${w ? esc(firstLine(w)) : 'See how your project is doing, and let the AI fix what is wrong.'}</p><div class="tray" style="margin-top:20px">${trayHTML()}</div></div>`; }
+    if (!M.length && (chat || !S.fixes.length) && !busy(p) && !scanning()) { const w = S.care.brief && S.care.brief.parts.what; h = `<div class="empty"><h2>${esc(p.name)}</h2><p class="mute lead">${w ? esc(firstLine(w)) : 'See how your project is doing, and let the AI fix what is wrong.'}</p>${chat ? '<p class="mute">This chat knows your project. Files, preview, tests and fixes are the same in every chat.</p>' : ''}${checked(p) ? '<p class="mute">Write below what you want changed.</p>' : '<div class="start"><button class="primary big" data-act="scan" data-id="all">Test my project</button></div><p class="small mute">Testing only looks and changes nothing. You see each step here.</p>'}</div>`; }
   }
   const typing = document.activeElement && document.activeElement.closest('#thread .tray input'); if (typing && h.includes('class="tray"')) return;
   const f = document.activeElement, was = f && f.closest('#thread') && f.dataset.act ? `[data-act="${f.dataset.act}"][data-id="${f.dataset.id || ''}"]` : '';
@@ -725,15 +744,11 @@ const ask2 = (key, text, yes, act, id = '') => S.confirm === key ? `<p style="ma
 const after = s => whole(S.fixes).filter(f => f.status === 'approved' && f.decided > s.created).length;
 function testsTab(p) {
   const c = S.care; if (!c) return '<p class="mute">Loading</p>';
-  const s = c.scan, off = busy(p) || scanning(), done = allFresh(), n = s ? after(s) : 0, look = c.look || {};
+  const s = c.scan, done = allFresh(), n = s ? after(s) : 0, ran = !!s && (!s.tools || Object.values(s.tools).some(v => v.ok));
   return `${S.note ? `<div class="note" style="margin-top:0">${esc(S.note)}</div>` : ''}
-  <section class="sec"><div class="sech"><div><h3>${s ? 'Tested ' + when(s.created) : 'Not tested yet'}</h3><p class="small mute">${!s ? 'Testing only looks. It changes nothing.' : done ? 'Nothing has changed since.' : n ? `${fixes(n)} made since.` : 'Test again to see how it is now.'}</p></div>${done ? '<span class="badge approved">Up to date</span>' : `<button class="primary" data-act="scan" data-id="all" ${off ? 'disabled' : ''}>Test my project</button>`}</div>
-  ${scanning() ? testing() : ''}
-  <div class="rows">${fitTests().map(([k, [name, what]]) => { const v = s && s.scores[k], i = openIn(k); return `<div class="res">${mark(k)}<span class="grow"><b>${name}</b><br><span class="small mute">${v == null ? what : i ? things(i) + ' to fix' : v < 75 ? `${v} of 100` : 'Nothing to fix'}</span></span>${v == null ? '' : `<b class="score ${grade(v)}">${verdict(v)}</b>`}${v != null && fresh(k) ? '' : `<button data-act="scan" data-id="${k}" aria-label="Test ${name}" ${off ? 'disabled' : ''}>Test</button>`}</div>`; }).join('')}</div>${kindLine()}</section>
-  ${s && !s.target && (c.fit || {}).kind !== 'code' ? '<div class="note" style="margin:0 0 18px">Your project could not be started, so only its code was tested. Open the preview once, then test again.</div>' : ''}
-  ${changesPart(p)}
-  <section class="sec"><div class="sech"><div><h3>A closer look</h3><p class="small mute">${look.fresh ? `Done ${when(look.at)}. Nothing has changed since.` : 'The AI reads your whole project. This takes longer.'}</p></div>${look.fresh ? '<button data-act="tab" data-id="health">Results</button>' : `<button data-act="check" ${off || !aiReady() ? 'disabled' : ''}>Start</button>`}</div></section>
-  <button data-act="tools">Testing tools</button>`;
+  <section class="sec"><h3>${ran ? 'Tested ' + when(s.created) : s ? 'Nothing could be tested' : 'Not tested yet'}</h3><p class="small mute">${!ran ? 'Testing only looks. It changes nothing.' : done ? 'Nothing has changed since.' : n ? `${fixes(n)} made since.` : 'Test again to see how it is now.'}</p>
+  <div class="start">${scanning() ? '<p class="mute working">Testing. You can follow it in the chat.</p>' : `<button class="primary big" data-act="scan" data-id="all" ${busy(p) ? 'disabled' : ''}>Test my project</button>`}</div></section>
+  ${changesPart(p)}`;
 }
 /* ---------- files as a tree */
 function tree() {
@@ -766,16 +781,20 @@ function changesPart(p) { // only when something was changed, or was checked bef
   if (!t.ok && !t.stale) h += '<div class="failmsg">Something does not work. The list below shows what.</div>' + x.failed.map(f => `<div class="failmsg"><span class="mono">${esc(f.file)}</span>${f.changed_by_fix ? ' (changed by an approved fix)' : ''}<br>${esc(f.error)}</div>`).join('');
   return h + (t.ok || t.stale ? `<details class="more" data-k="was"><summary class="small">What was checked</summary>${d}</details>` : `<div class="rows">${d}</div>`) + '</section>';
 }
-function closer() { // what the AI found when it went through the whole project
-  const r = S.report; if (!r) return '';
-  return `<section class="sec"><h3>What a closer look found</h3><p class="small mute">${cap(when(r.created))}</p><p style="margin-top:10px">${esc(r.summary)}</p>${r.issues.length ? `<details class="more" data-k="closer"><summary><b>${things(r.issues.length)} found</b></summary>${['high', 'medium', 'low'].flatMap(s => r.issues.filter(i => i.severity === s)).map(i => {
-    const fx = i.fix_id && S.fixes.find(f => f.id === i.fix_id);
-    return `<details class="issue" data-k="i${esc(i.title)}"><summary>${mark(i.area)}<span class="grow">${esc(i.title)}</span>${sevBadge(i.severity)}</summary><div class="in"><p>${esc(i.problem)}</p>${fx ? `<button data-act="show" data-id="${fx.id}">See the fix</button> ${badge(fx)}` : i.needs_owner ? '<p class="mute">This needs your decision. Tell the AI in the chat what you want.</p>' : ''}<details class="more" data-k="r${esc(i.title)}"><summary class="small">For a developer</summary><p class="small">${i.file ? `<button class="link mono" data-act="file" data-id="${esc(i.file)}">${esc(i.file)}${i.line ? ':' + i.line : ''}</button><br>` : ''}${esc(i.suggestion)}</p></details></div></details>`; }).join('')}</details>` : ''}${r.not_checked ? `<details class="more" data-k="not"><summary class="small">What could not be checked</summary><p class="small mute">${esc(r.not_checked)}</p></details>` : ''}</section>`;
-}
+const FILESTATE = {approved:'Changed', pending:'Waiting for your yes', conflict:'No longer fits'};
+const changesOf = file => S.fixes.filter(f => f.file === file && FILESTATE[f.status]).sort((a, b) => a.id - b.id);
 function filesView() {
   if (!S.files) return '<p class="mute">No files to show.</p>';
-  if (S.file) return `<button data-act="nofile">Back to all files</button><div class="viewer"><h3 class="mono">${esc(S.file)}</h3>${S.fileErr ? `<p style="padding:10px 12px">${esc(S.fileErr)}</p>` : rows(S.fileText.replace(/\r?\n$/, '').split(/\r?\n/).map((t, i) => ['', i + 1, '', t]))}</div>`;
-  return `<label class="field" style="margin:0 0 14px"><span>Find in ${plural(S.files.total, 'file')}</span><input id="fq" type="search" value="${esc(S.q)}" autocomplete="off"></label><div id="flist" class="ftree">${tree()}</div><p class="small mute" style="margin-top:14px">The app\u2019s own copy, with your fixes. Files with passwords are left out.</p>`;
+  if (S.file) {
+    const ch = changesOf(S.file), fresh = ch.some(f => isNew(f) && f.status !== 'approved');
+    return `<button data-act="nofile">Back to all files</button><h3 class="mono path" style="margin:14px 0 4px">${esc(S.file)}</h3>`
+      + (ch.length ? `<h4 class="fxg approved"><span>What changed</span> <b>${ch.length}</b></h4>${ch.map(f => `<p class="chg"><span class="badge ${f.status}">${FILESTATE[f.status]}</span> <b>${esc(title(f))}</b></p><div class="viewer">${diff(f.diff)}</div>`).join('')}<h4 class="fxg"><span>The whole file</span></h4>` : '')
+      + (S.fileErr ? `<p class="mute">${fresh ? 'This is a new file. It is added when you say yes.' : esc(S.fileErr)}</p>` : `<div class="viewer">${rows(S.fileText.replace(/\r?\n$/, '').split(/\r?\n/).map((t, i) => ['', i + 1, '', t]))}</div>`);
+  }
+  const changed = [...new Set(S.fixes.filter(f => FILESTATE[f.status]).map(f => f.file))].sort();
+  const row = file => { const st = changesOf(file).map(f => f.status), now = ['pending', 'conflict', 'approved'].find(x => st.includes(x)); return `<button class="fixline" data-act="file" data-id="${esc(file)}"><span class="cut mono">${esc(file)}</span><span class="badge ${now}">${FILESTATE[now]}</span></button>`; };
+  return (changed.length ? `<h4 class="fxg approved"><span>Changed files</span> <b>${changed.length}</b></h4>${changed.map(row).join('')}<h4 class="fxg"><span>All files</span></h4>` : '')
+    + `<label class="field" style="margin:0 0 14px"><span>Find in ${plural(S.files.total, 'file')}</span><input id="fq" type="search" value="${esc(S.q)}" autocomplete="off"></label><div id="flist" class="ftree">${tree()}</div><p class="small mute" style="margin-top:14px">The app\u2019s own copy, with your fixes. Files with passwords are left out.</p>`;
 }
 const TABNAME = {tests:'Tests', health:'Results', fixes:'Fixes', deploy:'Deploy'};
 const TABS = {
@@ -788,13 +807,14 @@ const TABS = {
     const now = worstFirst(c.alerts.filter(urgent)), later = c.alerts.filter(a => !urgent(a)), sec = x => `<section class="sec">${x}</section>`;
     let h = now.length ? sec(`<h3>Needs attention</h3>${now.slice(0, 2).map(card).join('')}${now.length > 2 ? `<details class="more" data-k="alerts"><summary class="small">Show ${now.length - 2} more</summary>${now.slice(2).map(card).join('')}</details>` : ''}`) : '';
     if (on) h += sec(testing());
-    if (s) h += sec(`<h3>How your project is doing</h3><div class="scores">${fitAreas().filter(k => k in s.scores).map(k => { const v = s.scores[k], d = s.before && k in s.before ? v - s.before[k] : 0; return `${tag(k)}<span class="meter"><i class="${v < 50 ? 'full' : v < 75 ? 'warn' : ''}" style="width:${v}%"></i></span><span class="mute">${verdict(v)}${d ? `, ${d > 0 ? '+' : '\u2212'}${Math.abs(d)}` : ''}</span>`; }).join('')}</div><p class="small mute">Tested ${when(s.created)}${!s.target ? ', only the code' : s.target.live ? ', at ' + esc(s.target.address) : ''}</p>`);
-    if (s) for (const k of fitAreas()) {
-      const l = entries(s.findings.filter(f => f.area === k).map(f => ({...f, id:f.key, text:f.detail, advice:f.fix})), c.words, s.created).sort((a, b) => (a.state === 'open' ? 0 : 1) - (b.state === 'open' ? 0 : 1) || rank(a.sev) - rank(b.sev)); if (!l.length) continue;
-      const left = l.filter(e => e.state === 'open').length;
-      h += sec(`<div class="sech"><div><h3 class="atag">${mark(k)}${AREAS[k]}</h3></div>${left ? `<button data-act="solve" data-id="${k}" ${ai ? '' : 'disabled'}>${left === 1 ? 'Fix it for me' : 'Fix these for me'}</button>` : ''}</div>` + l.map(e => issueRow(e, 'f' + k).replace(mark(e.area), '').replace('</span></summary>', '</span></summary>').replace('</summary>', e.state === 'open' ? sevBadge(e.sev) + '</summary>' : '</summary>')).join(''));
+    const moved = S.msgs.findLastIndex(m => m.kind === 'branch' && /^Switched/.test(m.content)), run = lastFound(false), chk = lastFound(true);
+    if (!on) {
+      const now = c.found || (run && run.i > moved ? withRan(run.d) : null); // tools and AI together
+      let found = now ? issuesCard({content:JSON.stringify(now)}, 'now', true) : '';
+      if (chk && chk.i > moved && (!now || chk.d.at > now.at)) found = issuesCard(chk.m, chk.i, true) + found;
+      if (found) h += sec(found);
     }
-    h += closer();
+    if (s) h += sec(`<h3>${Object.keys(s.scores).length ? 'How your project is doing' : 'Last test'}</h3><div class="scores">${fitAreas().filter(k => k in s.scores).map(k => { const v = s.scores[k], d = s.before && k in s.before ? v - s.before[k] : 0; return `${tag(k)}<span class="meter"><i class="${v < 50 ? 'full' : v < 75 ? 'warn' : ''}" style="width:${v}%"></i></span><span class="mute">${verdict(v)}${d ? `, ${d > 0 ? '+' : '\u2212'}${Math.abs(d)}` : ''}</span>`; }).join('')}</div><p class="small mute">Tested ${when(s.created)}${!s.target ? ', only the code' : s.target.live ? ', at ' + esc(s.target.address) : ''}</p><button data-act="used" style="margin-top:8px">Tools used</button>`);
     const api = s && s.about.api, said = {error:'Ends with an error', dead:'No answer', late:'No answer in time', broken:'Damaged answer', busy:'Another service did not respond', lost:'Does not exist'};
     if (api) h += sec(`<details class="more" style="margin:0" data-k="api"><summary><b>${api.calls.length === 1 ? 'One address' : api.calls.length + ' addresses'} tried</b></summary><table class="pages"><tr><th>Address</th><th>Answer</th><th>Time</th></tr>${api.calls.map(a => `<tr><td class="mono">${esc(a.path)}</td><td>${a.wrong ? said[a.wrong] : a.status < 400 ? 'Fine' : a.status === 401 || a.status === 403 ? 'Asks for a login' : 'Asks for more information'}</td><td>${a.status ? a.ms < 1000 ? a.ms + ' ms' : (a.ms / 1000).toFixed(1) + ' s' : ''}</td></tr>`).join('')}</table>${api.limited ? '<p class="small mute" style="margin-top:10px">Your project limits how often it can be asked, so the test stopped there.</p>' : api.left ? `<p class="small mute" style="margin-top:10px">${api.left} more could not be tried, because they need information only you have.</p>` : ''}</details>`);
     if (later.length) h += sec(`<details class="more" style="margin:0" data-k="news"><summary><b>News for this project (${later.length})</b></summary>${later.map(card).join('')}</details>`);
@@ -802,30 +822,26 @@ const TABS = {
       const t = w.totals.now, was = w.totals.before, table = (l, a, f) => l.length ? `<table class="pages"><tr><th>${a}</th>${f.map(x => `<th>${x[0]}</th>`).join('')}</tr>${l.map(r => `<tr><td>${esc(r.name)}</td>${f.map(x => `<td>${r[x[1]] ?? ''}</td>`).join('')}</tr>`).join('')}</table>` : '';
       h += sec(`<h3>Search data: ${esc(w.from)}</h3>${t ? `<p>${t.clicks} clicks, shown ${t.shown} times${t.position ? ', average position ' + t.position : ''} in 28 days. Before that: ${was.clicks} clicks, shown ${was.shown} times.</p>` : ''}${w.totals.ai ? `<p>Shown ${w.totals.ai.shown} times in Google\u2019s AI answers.</p>` : ''}<p class="small mute">${cap(when(w.at))}</p>${table(w.queries, 'Search', [['Clicks', 'clicks'], ['Shown', 'shown'], ['Position', 'position']])}${table(w.links, 'Links from or to', [['Links', 'links']])}${w.visits ? table(w.visits.channels, 'Visitors from', [['Visits', 'sessions'], ['Engaged %', 'engaged']]) : ''}`);
     }
-    const off = s ? Object.entries(s.tools).filter(([k, v]) => !v.ok && (c.tools.find(t => t.id === k) || {}).fits !== false) : [];
     if (s && s.gone && s.gone.length) h += `<details class="more" data-k="gone"><summary class="small">${things(s.gone.length)} solved since the test before</summary>${s.gone.map(t => `<p class="small mute">${esc(t)}</p>`).join('')}</details>`;
-    if (off.length) h += `<details class="more" data-k="off"><summary class="small">For a developer: ${plural(off.length, 'test')} did not run</summary>${off.map(([k, v]) => `<p class="small mute">${esc((c.tools.find(t => t.id === k) || {}).label || k)}: ${esc(v.note)}</p>`).join('')}</details>`;
     return h || '<h3>No results yet</h3><p class="mute">Test your project first.</p>';
   },
   fixes(p) {
     const order = {pending:0, conflict:1, approved:2, rejected:3}, old = S.fixes.filter(f => !info(f).cause).length;
     if (!S.fixes.length) return '<h3>No fixes yet</h3><p class="mute">They appear here and in the chat after a test.</p>';
-    return `${old && aiReady() ? `<div class="note needai"><span>${old === 1 ? 'One fix has' : old + ' fixes have'} no simple explanation yet.</span><button data-act="explain" ${busy(p) ? 'disabled' : ''}>Explain</button></div>` : ''}` + byWeight(S.fixes).sort((a, b) => order[a.status] - order[b.status]).map(f => `<article class="fix" id="fix${f.id}"><div class="top">${fixHead(f)}${badge(f)}</div><div class="fxb">${fixBody(f)}</div><div class="acts">${fixActs(f)}</div></article>`).join('');
+    return `${old && aiReady() ? `<div class="note needai"><span>${old === 1 ? 'One fix has' : old + ' fixes have'} no simple explanation yet.</span><button data-act="explain" ${busy(p) ? 'disabled' : ''}>Explain</button></div>` : ''}` + byWeight(S.fixes).sort((a, b) => order[a.status] - order[b.status]).map((f, i, l) => (i && l[i - 1].status === f.status ? '' : `<h3 class="fxg ${f.status}"><span>${FXGROUP[f.status]}</span> <b>${l.filter(x => x.status === f.status).length}</b></h3>`) + `<article class="fix ${f.status}" id="fix${f.id}"><div class="top">${fixHead(f)}</div><div class="fxb">${fixBody(f)}</div><div class="acts">${fixActs(f)}</div></article>`).join('');
   },
   deploy(p) {
-    const t = partOf(p), back = t !== p, d = t.deploy, none = !d.protocol, n = p.fixes.pending || 0, on = S.deploying === p.id, ok = passed(p), L = t.last_deploy, D = S.dep && S.dep.pid === p.id && S.dep.part === (back ? 'back' : '') ? S.dep : null, local = d.protocol === 'local';
-    const where = local ? 'this computer' : esc(d.host);
-    let h = depParts(p, on) + (none ? `<h3>Not set up yet</h3><p class="mute">Press Put it live to say where the ${back ? 'backend, the part that works behind the pages,' : backOn(p) ? 'website' : 'project'} goes. You need the login your web host gave you.</p>` : `<dl class="facts"><dt>Where</dt><dd>${where}${local ? '' : ':' + esc(d.port)}</dd>${local ? '' : `<dt>Protocol</dt><dd>${esc(d.protocol.toUpperCase())}</dd><dt>User</dt><dd>${esc(d.user)}</dd>`}<dt>Folder</dt><dd class="mono">${esc(d.remote_dir)}</dd>${t.host_key ? `<dt>Server key</dt><dd class="mono">${esc(t.host_key)}</dd>` : ''}</dl>`);
-    if (d.protocol === 'ftp') h += '<div class="note">FTP sends your password unencrypted. Use SFTP or FTPS if the server supports it.</div>';
-    if (d.protocol === 'ftps' && !d.verify_tls) h += '<div class="note">The server\u2019s certificate is not checked, so someone on the network could pose as the server.</div>';
-    if (t.needs_deploy_secret) h += `<form data-form="secret"><h3>Server login needed</h3><p class="mute">It is kept in memory only, so you enter it again after a restart.</p>${field('Password', 'deploy_password', '', 'password')}${d.protocol === 'sftp' ? area('Or a private key', 'deploy_key') + field('Key passphrase', 'deploy_key_passphrase', '', 'password') : ''}<p class="err"></p><button style="margin-top:12px">Save for this session</button></form>`;
-    if (!none) h += `<div class="flags" style="margin-top:12px"><button data-act="target" ${on ? 'disabled' : ''}>Change where it goes</button>${local || t.needs_deploy_secret ? '' : '<button class="plain" data-act="forget">Forget server login</button>'}</div>`;
-    if (n) h += `<div class="note">${fixes(n)} still ${n === 1 ? 'waits' : 'wait'} for your yes or no and won\u2019t be included.</div>`;
-    if (!ok) h += `<div class="note">${!p.test ? 'You have not checked yet whether it still works.' : p.test.stale ? 'You changed something after the last check.' : 'The last check found something that does not work.'} <button class="link" data-act="test">Check it still works</button></div>`;
-    if (!none) h += depHow(D);
-    h += `<div class="sect">${depNow(p, D, ok) || `<button class="${ok ? 'primary' : ''}" data-act="${none ? 'target' : 'deploy'}" data-id="deploy" ${t.needs_deploy_secret || busy(p) ? 'disabled' : ''}>${ok ? 'Put it live' : 'Put it live without checking'}</button><p class="small mute" style="margin-top:8px">First you see what would change on your live site. Nothing happens until you say yes.</p>`}</div>`;
-    if (L && !on && !(D && D.phase === 'ready')) h += depLast(p, D, L);
-    if (D && D.history.length) h += depHistory(D);
+    const t = partOf(p), back = t !== p, d = t.deploy, none = !d.protocol, on = S.deploying === p.id, ok = passed(p), L = t.last_deploy, D = S.dep && S.dep.pid === p.id && S.dep.part === (back ? 'back' : '') ? S.dep : null, local = d.protocol === 'local';
+    const where = local ? 'this computer' : esc(d.host), sec = x => x ? `<section class="sec">${x}</section>` : '';
+    // first the button and what it needs, then how the tests went, then the fixes, and the details last
+    let top = depNow(p, D, ok) || `<button class="${ok ? 'primary' : ''} big" data-act="${none ? 'target' : 'deploy'}" data-id="deploy" ${t.needs_deploy_secret || busy(p) ? 'disabled' : ''}>${ok ? 'Put it live' : 'Put it live without checking'}</button><p class="small mute" style="margin-top:8px">${t.needs_deploy_secret ? 'Enter your server login below to switch this on.' : none ? `First you say where the ${back ? 'backend, the part that works behind the pages,' : backOn(p) ? 'website' : 'project'} goes. You need the login your web host gave you.` : 'First you see what would change on your live site. Nothing happens until you say yes.'}</p>`;
+    if (t.needs_deploy_secret) top += `<form data-form="secret" style="margin-top:20px;padding-top:16px;border-top:1px solid var(--line)"><h3>Server login needed</h3><p class="mute">It is kept in memory only, so you enter it again after a restart.</p>${field('Password', 'deploy_password', '', 'password')}${d.protocol === 'sftp' ? area('Or a private key', 'deploy_key') + field('Key passphrase', 'deploy_key_passphrase', '', 'password') : ''}<p class="err"></p><button style="margin-top:12px">Save for this session</button></form>`;
+    if (d.protocol === 'ftp') top += '<div class="note">FTP sends your password unencrypted. Use SFTP or FTPS if the server supports it.</div>';
+    if (d.protocol === 'ftps' && !d.verify_tls) top += '<div class="note">The server\u2019s certificate is not checked, so someone on the network could pose as the server.</div>';
+    let h = depParts(p, on) + sec(top) + sec(depResults(p)) + sec(depFixes(p));
+    if (!none) h += sec(`<h3>Where it goes</h3><dl class="facts"><dt>Where</dt><dd>${where}${local ? '' : ':' + esc(d.port)}</dd>${local ? '' : `<dt>Protocol</dt><dd>${esc(d.protocol.toUpperCase())}</dd><dt>User</dt><dd>${esc(d.user)}</dd>`}<dt>Folder</dt><dd class="mono">${esc(d.remote_dir)}</dd>${t.host_key ? `<dt>Server key</dt><dd class="mono">${esc(t.host_key)}</dd>` : ''}</dl><div class="flags" style="margin-top:12px"><button data-act="target" ${on ? 'disabled' : ''}>Change where it goes</button>${local || t.needs_deploy_secret ? '' : '<button class="plain" data-act="forget">Forget server login</button>'}</div>${depHow(D)}`);
+    if (L && !on && !(D && D.phase === 'ready')) h += sec(depLast(p, D, L));
+    if (D && D.history.length) h += sec(depHistory(D));
     return h;
   }
 };
@@ -834,6 +850,23 @@ const DEPBUSY = ['preparing', 'sending', 'running', 'checking', 'undoing'];
 const bytes = n => n < 1000 ? n + ' bytes' : n < 1e6 ? Math.round(n / 1000) + ' kB' : (n / 1e6).toFixed(1) + ' MB';
 const names = (l, n = l.length) => `<ul class="plain mono small">${l.map(f => `<li>${esc(f)}</li>`).join('')}${n > l.length ? `<li>and ${n - l.length} more</li>` : ''}</ul>`;
 const fold = (k, head, body) => `<details class="issue" data-k="${k}"><summary><span class="grow">${head}</span></summary><div class="in">${body}</div></details>`;
+function depResults(p) { // how the last test went, and whether it still works after changes
+  const c = S.care || {}, s = c.scan, f = c.found, x = p.test, ran = !!s && Object.values(s.tools || {}).some(v => v.ok);
+  const k = f ? entries(f.items, f.words, f.at).filter(e => e.state === 'open').length : p.to_fix || 0, left = k ? `${things(k)} still to fix.` : '';
+  const row = (name, said, word, cls, btn) => `<div class="res"><span class="grow"><b>${name}</b><br><span class="small mute">${said}</span></span><span class="badge ${cls}">${word}</span>${btn}</div>`;
+  return '<h3>Test result</h3>'
+    + row('Project test', !s ? left || 'Not tested yet.' : !ran ? `No tool could run in the last test. ${left}` : `Tested ${when(s.created)}. ${left || 'Nothing to fix.'}`,
+      k ? `${k} to fix` : ran ? 'Good' : 'Not tested', k ? 'pending' : ran ? 'approved' : '', s || k ? '<button data-act="tab" data-id="health">See results</button>' : '<button data-act="scan" data-id="all">Test my project</button>')
+    + row('Still works', !x ? 'Not checked yet.' : x.stale ? 'You changed something since the last check.' : `Checked ${when(x.at)}.`,
+      !x || x.stale ? 'Not checked' : x.ok ? 'Works' : 'Broken', !x || x.stale ? 'pending' : x.ok ? 'approved' : 'rejected',
+      passed(p) ? '<button data-act="tab" data-id="tests">Details</button>' : `<button data-act="test" ${S.testing === p.id ? 'disabled' : ''}>${S.testing === p.id ? 'Checking' : 'Check now'}</button>`);
+}
+function depFixes(p) { // what goes along, what does not, and what is live already
+  const L = partOf(p).last_deploy, at = L && L.ok ? L.at : 0, l = byWeight(S.fixes), made = l.filter(f => f.status === 'approved');
+  const groups = [['approved', 'Will go live', made.filter(f => (f.decided || f.created) > at)], ['pending', 'Waiting for your yes, not included', l.filter(f => f.status === 'pending' || f.status === 'conflict')], ['live', 'Already live', made.filter(f => (f.decided || f.created) <= at)]].filter(g => g[2].length);
+  const row = f => `<button class="fixline" data-act="show" data-id="${f.id}">${mark(areaOf(f))}<span class="cut">${esc(title(f))}</span></button>`;
+  return '<h3>Fixes</h3>' + (groups.map(([k, name, g]) => `<h4 class="fxg ${k}"><span>${name}</span> <b>${g.length}</b></h4>${g.map(row).join('')}`).join('') || '<p class="small mute">No fixes yet.</p>');
+}
 function depParts(p, on) { // a website and a program on a server, each with a place of its own
   const b = p.back; if (!b) return '';
   if (b.off) return `<p class="small mute" style="margin-bottom:12px">The backend in <code>${esc(b.dir)}</code> is not put live from here. <button class="link" data-act="depback" data-id="on">Put it live as well</button></p>`;
@@ -1022,7 +1055,7 @@ function pvSettings() {
     <div class="foot">${pl.own ? '<button type="button" data-act="pvreset">Use automatic</button>' : ''}<button type="button" data-act="dlgclose">Cancel</button><button class="primary">Save and run</button></div></form>`);
 }
 function redrawTray() { const t = $('#thread .tray'); if (t) t.innerHTML = trayHTML(); tray(); }
-function render(stick) { side(); head(); thread(stick); pane(); composer(); }
+function render(stick) { side(); head(); thread(stick); pane(); composer(); drawPage(); }
 function openPane(t) { if (t === 'preview' || t === 'files') S.view = t; else { S.tab = TABS[t] ? t : 'tests'; S.view = 'details'; } if (t !== 'tests') S.note = ''; S.confirm = null; $('#app').classList.add('pane'); $('#app').classList.remove('side'); pane(); head(); }
 const EMPTY = {health:() => !S.report && !(S.care && (S.care.scan || S.care.alerts.some(urgent))) && 'Nothing has been tested yet. Press Test my project.', fixes:() => !S.fixes.length && 'No fixes yet. Press Test my project: the fixes come from what it finds.'};
 
@@ -1039,6 +1072,7 @@ const careTry = (act, body) => care(act, body).catch(e => toast(e.message));
 async function afterScan() { // a test has just finished: its list is in the chat, and the fixes follow at once
   const id = S.cur, mine = S.scanFor === id; S.scanFor = null;
   await loadState(); await loadProject(true); if (S.cur !== id) return; render(true);
+  if (mine) openPane('health'); // the results of a test the person started
   if (mine && FLAGS.auto && how() !== 'report') solveNow('top');
 }
 function solveNow(pick) {
@@ -1063,18 +1097,18 @@ function schedDialog(two) { // one plan for everything; a plan for each kind onl
   const news = `<label class="check"><input type="checkbox" name="news" ${s.news ? 'checked' : ''}><span>News<br><span class="small mute">Looks once a day for new dangers that concern your project, and for changes at Google.</span></span></label>`;
   two = two || (on.length === 2 && of('security') !== of('seo'));
   const v = on.length ? s[on[0]] : {...s.security, every:'week'};
-  show(`<form data-form="sched"><h2>Test automatically</h2><p class="mute">The app tests your project by itself, looks up what is new on the internet and tells you in the chat. Nothing goes live by itself.</p>
+  show(projTabs('schedule') + `<form data-form="sched"><h2>Test automatically</h2><p class="mute">The app tests your project by itself, looks up what is new on the internet and tells you in the chat. Nothing goes live by itself.</p>
   ${two ? Object.entries(NAME).map(([k, [n, t]]) => `<h3 class="sect">${n}</h3><p class="small mute">${t}</p>${plan(k, s[k], EVERY)}`).join('') + `<h3 class="sect">Also</h3>${news}`
     : `${plan('all', v, often)}<h3 class="sect">What is looked at</h3>${Object.entries(NAME).map(([k, [n, t]]) => `<label class="check"><input type="checkbox" name="${k}" ${!on.length || on.includes(k) ? 'checked' : ''}><span>${n}<br><span class="small mute">${t}</span></span></label>`).join('')}${news}<p class="small"><button type="button" class="link" data-act="schedtwo">Choose a different time for each</button></p>`}
   <p class="small mute">It runs while this app is open. If your computer was off, the test runs the next time you open the app.</p>
   <p class="err"></p><div class="foot">${on.length ? '<button type="button" class="plain" data-act="schedoff">Turn off</button><span class="grow"></span>' : ''}<button type="button" data-act="dlgclose">Cancel</button><button class="primary">${on.length ? 'Save' : 'Turn on'}</button></div></form>`);
 }
 function siteDialog() {
-  show(`<form data-form="site"><h2>Live address</h2><p class="mute">Where visitors find this project. The app opens some pages there and checks a few addresses that should not be public, so use only a site you run. ${(S.care.tools.find(t => t.id === 'observatory') || {}).on ? 'The address also goes to online services that check sites. Mozilla shows its result publicly; you can switch that off under Testing tools.' : ''}</p>${field('Address', 'site', `value="${esc(S.care.site || S.care.guess)}" placeholder="https://www.example.com" spellcheck="false"`)}${!S.care.site && S.care.guess ? '<p class="small mute">Found in the project\u2019s files. Check that it is right.</p>' : ''}<p class="err"></p><div class="foot"><button type="button" data-act="dlgclose">Cancel</button><button class="primary">Save</button></div></form>`);
+  show(projTabs('site') + `<form data-form="site"><h2>Live address</h2><p class="mute">Where visitors find this project. The app opens some pages there and checks a few addresses that should not be public, so use only a site you run. ${(S.care.tools.find(t => t.id === 'observatory') || {}).on ? 'The address also goes to online services that check sites. Mozilla shows its result publicly; you can switch that off under Results, Tools used.' : ''}</p>${field('Address', 'site', `value="${esc(S.care.site || S.care.guess)}" placeholder="https://www.example.com" spellcheck="false"`)}${!S.care.site && S.care.guess ? '<p class="small mute">Found in the project\u2019s files. Check that it is right.</p>' : ''}<p class="err"></p><div class="foot"><button type="button" data-act="dlgclose">Cancel</button><button class="primary">Save</button></div></form>`);
 }
 function webDialog() {
   const c = S.care, drop = k => `<button type="button" data-act="webforget" data-id="${k}">Disconnect</button>`;
-  show(`<form data-form="web"><h2>Search data</h2><p class="mute">Shows the AI which searches and pages are worth improving. Connect one of these, or import a file. Keys are kept in memory only, so you enter them again after a restart.</p>
+  show(projTabs('webdata') + `<form data-form="web"><h2>Search data</h2><p class="mute">Shows the AI which searches and pages are worth improving. Connect one of these, or import a file. Keys are kept in memory only, so you enter them again after a restart.</p>
   <h3 class="sect">Google</h3>${c.keys.google ? `<div class="row"><span class="grow">Connected</span>${drop('google')}</div>` : `<details class="more" data-k="g"><summary>How to get the key file</summary><ol class="small"><li>In Google Cloud, create a service account and download its key as JSON.</li><li>Turn on the Search Console API there, and the Analytics Data API if you want visitor numbers.</li><li>In Search Console, open Settings, Users and permissions, and add the account\u2019s email with restricted access. In Analytics, add it as a viewer.</li></ol></details><label class="field"><span>Key file (.json)</span><input type="file" name="google" accept=".json,application/json"></label>`}
   ${field('Analytics property number, optional', 'ga4', `value="${esc(c.ga4)}" inputmode="numeric" placeholder="123456789"`)}
   <h3 class="sect">Bing Webmaster Tools</h3>${c.keys.bing ? `<div class="row"><span class="grow">Connected</span>${drop('bing')}</div>` : `<p class="small mute">In Bing Webmaster Tools: Settings, API access, Generate API key.</p>${field('API key', 'bing', '', 'password')}`}
@@ -1091,7 +1125,7 @@ function onlineDialog() {
   const svc = x => {
     const on = x.key_set || x.signed_in, wait = S.svc === x.id;
     return `<div class="res"><span class="grow"><b>${esc(x.label)}</b><br><span class="small mute">${esc(x.does)}</span>${bad[x.id] && !on && !wait ? `<br><span class="small err">${esc(bad[x.id])}</span>` : ''}${on || wait ? '' : `<details class="more" style="margin:6px 0 0"><summary class="small">${x.signin ? 'Use a key instead' : 'Enter a key'}</summary><input class="other" type="password" autocomplete="new-password" name="${x.id}" aria-label="${esc(x.label)} key" placeholder="Paste the key"><p class="small" style="margin-top:6px"><a href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Get a key</a></p></details>`}</span>${on ? `<button type="button" data-act="offservice" data-id="${x.id}">Disconnect</button>` : wait ? svcWaiting() : x.signin ? `<button type="button" data-act="svc" data-id="${x.id}">Sign in</button>` : ''}</div>`; };
-  show(`<form data-form="online"><h2>Internet search</h2><label class="check"><input type="checkbox" name="on" ${(typed ? typed.on : o.on) ? 'checked' : ''}><span>Look things up online<br><span class="small mute">With public words only, never with your code. Off also stops the tests that ask online services.</span></span></label>
+  show(projTabs('online') + `<form data-form="online"><h2>Internet search</h2><label class="check"><input type="checkbox" name="on" ${(typed ? typed.on : o.on) ? 'checked' : ''}><span>Look things up online<br><span class="small mute">For all projects. With public words only, never with your code. Off also stops the tests that ask online services.</span></span></label>
   <h3 class="sect">Extra search services, optional</h3>${o.services.map(svc).join('')}<p class="small mute">Kept until the app restarts.</p>
   ${onlyCode() ? '' : '<h3 class="sect">Searches you want to be found with</h3>'}<label class="field" ${onlyCode() ? 'hidden' : ''}><span>One per line, up to five</span><textarea name="words" rows="3" style="font-family:inherit" placeholder="dentist in Pune">${esc(typed ? typed.words : o.words.join('\n'))}</textarea></label>
   <p class="err"></p><div class="foot"><button type="button" data-act="dlgclose">Cancel</button><button class="primary">Save</button></div></form>`);
@@ -1133,7 +1167,7 @@ async function brDo(body, b, text) {
 }
 function briefDialog() {
   const c = S.care, b = c.brief;
-  show(`<form data-form="brief"><h2>What the AI knows</h2><p class="mute">Every AI reads this before it works on the project, so new pages and texts fit. Correct anything that is wrong.</p>${Object.entries(c.brief_parts).map(([k, l]) => area(esc(l), k).replace('></textarea>', `>${esc(b ? b.parts[k] : '')}</textarea>`)).join('')}<p class="err"></p>
+  show(projTabs('brief') + `<form data-form="brief"><h2>What the AI knows</h2><p class="mute">Every AI reads this before it works on the project, so new pages and texts fit. Correct anything that is wrong.</p>${Object.entries(c.brief_parts).map(([k, l]) => area(esc(l), k).replace('></textarea>', `>${esc(b ? b.parts[k] : '')}</textarea>`)).join('')}<p class="err"></p>
   <div class="foot"><button type="button" data-act="understand" ${aiReady() && !busy(P()) ? '' : 'disabled'}>${b ? 'Let the AI look again' : 'Let the AI find out'}</button><button type="button" data-act="dlgclose">Cancel</button><button class="primary">Save</button></div></form>`);
 }
 const inBase64 = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => no(new Error('That file could not be read.')); r.readAsDataURL(f); });
@@ -1192,7 +1226,7 @@ async function send(text, full, extra) {
   render(true);
   const add = (kind, content) => { if (!here()) return; const s = near(); S.msgs.push({role:'assistant', kind, content, ts:Date.now() / 1000}); thread(s); if (kind === 'step') soonFixes(); };
   try {
-    const r = await fetch(`/api/projects/${p.id}/chat`, {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify(extra || (full === 'run_setup' || full === 'understand' || full === 'explain') ? extra || {preset:full} : full === 'compact' ? {preset:'compact', message:text} : full ? {preset:'full_check', options:FLAGS} : {message:text})});
+    const r = await fetch(`/api/projects/${p.id}/chat`, {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify(extra || (full === 'run_setup' || full === 'understand' || full === 'explain') ? extra || {preset:full} : full === 'compact' ? {preset:'compact', message:text} : full ? {preset:'full_check', options:{...FLAGS, fixes:FLAGS.fixes}} : {message:text})});
     if (!r.ok) { if (!full && here() && !$('#input').value) { $('#input').value = text; grow(); } throw new Error((await r.json().catch(() => ({}))).error || 'HTTP ' + r.status); }
     const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '';
     for (;;) {
@@ -1233,6 +1267,7 @@ async function autoCheck() { const p = P(); if (p && p.status === 'ready' && !bu
 /* ---------- dialogs */
 const field = (l, n, x = '', type = 'text') => `<label class="field"><span>${l}</span><input name="${n}" type="${type}" autocomplete="${type === 'password' ? 'new-password' : 'off'}" ${x}></label>`;
 const area = (l, n, x = '') => `<label class="field"><span>${l}</span><textarea name="${n}" rows="3" autocomplete="off" spellcheck="false" ${x}></textarea></label>`;
+const projTabs = which => S.projects.length > 1 ? `<div class="ptabs" role="tablist" aria-label="Project">${S.projects.map(x => `<button type="button" role="tab" aria-selected="${x.id === S.cur}" data-act="ptab" data-id="${which}:${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>` : '';
 function show(html) { $('#dlg').innerHTML = html; if (!$('#dlg').open) $('#dlg').showModal(); }
 function confirmBox(head, text, yes, act) { show(`<h2>${head}</h2><p>${text}</p><div class="foot"><button data-act="dlgclose">Cancel</button><button class="primary" data-act="${act}">${yes}</button></div>`); }
 const TARGETS = {sftp:'Web server, SFTP', ftps:'Web server, FTPS', ftp:'Web server, FTP', local:'Folder on this computer'};
@@ -1373,24 +1408,36 @@ async function useEngine(k) {
   await api('POST', '/api/ai', body);
 }
 const acctErr = t => { const e = $('#accterr'); if (e) e.textContent = t; else if (t) toast(t); };
-async function settings() {
-  const p = P(); if (!p) return; if (p.status === 'ready' && !S.care) try { await loadCare(); } catch {}
-  const c = p.status === 'ready' && S.care, line = (name, val, act, label) => `<div class="res"><span class="grow"><b>${name}</b><br><span class="small mute">${val}</span></span><button data-act="${act}">${label}</button></div>`;
+const settingLine = (name, val, act, label) => `<div class="res"><span class="grow"><b>${name}</b><br><span class="small mute">${val}</span></span><button data-act="${act}">${label}</button></div>`;
+async function settings(which) { // the list of projects, or one project's settings
+  S.page = which === 'one' && P() ? 'one' : 'list'; $('#app').classList.remove('side', 'pane');
+  if (S.page === 'one' && P().status === 'ready' && !S.care) try { await loadCare(); } catch {}
+  render(); $('#page').scrollTop = 0;
+}
+function settingsBody(p) {
+  const c = p.status === 'ready' && S.care;
   const sv = c ? c.online.services.filter(x => x.key_set || x.signed_in).map(x => x.label) : [];
-  show(`<h2>Project settings</h2><p class="mute cut">${esc(p.name)}, from ${esc(p.repo_url)}</p>
+  return `<h2>${esc(p.name)}</h2><p class="mute cut">${esc(p.repo_url)}</p>
   ${c ? `<h3 class="sect">Automatic</h3>
-  ${line('Regular tests', autoText(), 'schedule', autoOn() ? 'Change' : 'Turn on')}
+  ${settingLine('Regular tests', autoText(), 'schedule', autoOn() ? 'Change' : 'Turn on')}
   <div class="res"><label class="check" style="margin:0;flex:1"><input type="checkbox" data-flag="auto" ${FLAGS.auto ? 'checked' : ''}><span><b>Prepare fixes right after a test</b><br><span class="small mute">Uses your AI plan. ${how() === 'instant' ? 'Fixes are made at once, as you chose.' : 'You say yes or no to each one.'}</span></span></label></div>
+  <h3 class="sect">When the AI wants to change something</h3><div class="flags">${Object.entries(HOW).map(([k, v]) => `<label class="flag"><input type="radio" name="how" value="${k}" ${how() === k ? 'checked' : ''}>${v}</label>`).join('')}</div><p class="small mute" style="margin:6px 0 0">${HOWTEXT[how()]}</p>
   <h3 class="sect">Connections</h3>
-  ${line('Live address', c.site ? esc(c.site) : 'Where visitors find it. Not set.', 'site', c.site ? 'Change' : 'Set')}
-  ${line('Internet search', !c.online.on ? 'Off' : sv.length ? 'On, also through ' + esc(sv.join(', ')) : 'On', 'online', 'Change')}
-  ${onlyCode() ? '' : line('Numbers from Google', [c.keys.google && 'Google', c.keys.bing && 'Bing', c.web.file && 'Imported file'].filter(Boolean).join(', ') || 'Not connected', 'webdata', Object.keys(c.web).length ? 'Change' : 'Connect')}
-  ${line('Your own chat app', 'Work on this project from Claude or ChatGPT', 'connector', 'Set up')}
+  ${settingLine('Live address', c.site ? esc(c.site) : 'Where visitors find it. Not set.', 'site', c.site ? 'Change' : 'Set')}
+  ${settingLine('Internet search', (!c.online.on ? 'Off' : sv.length ? 'On, also through ' + esc(sv.join(', ')) : 'On') + '. On or off is the same for all projects.', 'online', 'Change')}
+  ${onlyCode() ? '' : settingLine('Numbers from Google', [c.keys.google && 'Google', c.keys.bing && 'Bing', c.web.file && 'Imported file'].filter(Boolean).join(', ') || 'Not connected', 'webdata', Object.keys(c.web).length ? 'Change' : 'Connect')}
+  ${settingLine('Your own chat app', 'Work on this project from Claude or ChatGPT', 'connector', 'Set up')}
   <h3 class="sect">Project</h3>
-  ${line('What the AI knows', c.brief ? `Saved ${when(c.brief.at)}` : 'Nothing saved yet', 'brief', 'Open')}` : ''}
-  ${line('Remove project', 'Deletes the app\u2019s copy. Your original stays.', 'askremove', 'Remove')}
-  <div class="foot"><button data-act="dlgclose">Close</button></div>`);
-  const rm = $('#dlg [data-act=askremove]'); if (rm) rm.disabled = busy(p);
+  ${settingLine('What the AI knows', c.brief ? `Saved ${when(c.brief.at)}` : 'Nothing saved yet', 'brief', 'Open')}` : ''}
+  ${settingLine('Remove project', 'Deletes the app\u2019s copy. Your original stays.', 'askremove', 'Remove')}`;
+}
+function drawPage() {
+  const el = $('#page'), on = !!S.page; $('main').classList.toggle('paged', on); el.hidden = !on; if (!on) { el.innerHTML = ''; return; }
+  const p = P();
+  el.innerHTML = S.page === 'list' || !p ? `<div><h2>Project settings</h2><p class="mute">Choose a project. Each one keeps its own settings.</p>${S.projects.map(x => `<button class="prow" data-act="pset" data-id="${esc(x.id)}"><span class="grow"><b>${esc(x.name)}</b><br><span class="small mute">${esc(x.repo_url)}</span></span><span class="small mute">${status(x)}</span></button>`).join('') || '<p class="mute">No projects yet.</p>'}
+    <h3 class="sect">For all projects</h3>${settingLine('AI connection', esc(aiReady() ? aiName() : 'Not connected'), 'ai', 'Open')}</div>`
+    : `<div><button data-act="settings">\u2190 All projects</button>${settingsBody(p)}</div>`;
+  const rm = el.querySelector('[data-act=askremove]'); if (rm) rm.disabled = busy(p);
 }
 async function connector() {
   show('<div id="conn"><p class="working">Checking</p></div>');
@@ -1428,8 +1475,9 @@ async function decide(id, action) {
   const b = $(inChat ? '#thread .review [data-act=approve]' : '#pane [data-act=approve]') || $(`#fix${id} .acts button`); if (b) b.focus({preventScroll:true});
 }
 const ACT = {
-  new:newDialog, ai:aiDialog, settings, connector, dlgclose:() => $('#dlg').close(), back:() => step(1), toastclose:() => toast(''),
-  async project(id) { S.pv = S.dep = S.deploying = null; S.part = ''; S.depOpt = {replace:false, clean:false, run:[]}; S.pvPath = '/'; S.cur = id; store.set('acf_current', id); S.file = null; S.q = ''; S.confirm = null; S.allFixes = false; S.msgs = []; S.fixes = []; S.report = S.test = S.files = S.care = null; S.dirs = new Set(); S.note = ''; S.fxOpen = S.scanFor = null; $('#app').classList.remove('side'); render(); await refresh(true); thread(true); pvPoll(); },
+  new:newDialog, ai:aiDialog, settings, onesettings:() => settings('one'), connector,
+  async pset(id) { if (id !== S.cur) await ACT.project(id); settings('one'); }, dlgclose:() => $('#dlg').close(), back:() => step(1), toastclose:() => toast(''),
+  async project(id, b) { if (b) S.page = null; S.chats = null; S.pv = S.dep = S.deploying = null; S.part = ''; S.depOpt = {replace:false, clean:false, run:[]}; S.pvPath = '/'; S.cur = id; store.set('acf_current', id); S.file = null; S.q = ''; S.confirm = null; S.allFixes = false; S.msgs = []; S.fixes = []; S.report = S.test = S.files = S.care = null; S.dirs = new Set(); S.note = ''; S.fxOpen = S.scanFor = null; $('#app').classList.remove('side'); render(); await refresh(true); thread(true); pvPoll(); },
   theme() { const r = document.documentElement, d = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches; r.dataset.theme = d ? 'light' : 'dark'; store.set('acf_theme', r.dataset.theme); },
   menu() { $('#app').classList.add('side'); $('#side button').focus(); },
   closeall() { $('#app').classList.remove('side'); if (innerWidth <= 1080) $('#app').classList.remove('pane'); head(); }, closepane() { $('#app').classList.remove('pane', 'big'); head(); },
@@ -1447,7 +1495,6 @@ const ACT = {
   see(id) { const f = S.fixes.find(f => f.id === +id); if (f && info(f).page) S.pvPath = info(f).page; S.pvBar = ''; openPane('preview'); if ((S.pv || {}).phase === 'running') { pv(); pvFrame(); } },
   target:id => targetDialog(id),
   skiptarget() { const f = $('#dlg form'); f.dataset.skip = '1'; f.noValidate = true; f.requestSubmit(); },
-  alltests:id => careTry('alltests', {on:!!id}),
   tab(id) { S.file = null; if (id === 'deploy') { const p = P(); if (backOn(p) && !S.deploying && passed(p) && upSince(p, partOf(p).last_deploy) && !published(p)) { S.part = S.part ? '' : 'back'; S.dep = null; depPoll(); } } const why = EMPTY[id] && EMPTY[id](); if (why) { S.note = why; id = 'tests'; } else S.note = ''; openPane(id); { const b = $('#pane [aria-selected=true]'); if (b) b.focus(); } },
   review() { toChat(); const r = $('#thread .review'); if (!r) { ACT.tab('fixes'); return; } const g = $('#log'); g.scrollTop += r.getBoundingClientRect().top - g.getBoundingClientRect().top - 12; const b = r.querySelector('[data-act=approve]'); if (b) b.focus({preventScroll:true}); },
   fxopen(id) { const now = document.querySelector(`.fxh[data-id="${id}"]`).getAttribute('aria-expanded') === 'true'; S.fxOpen = now ? 0 : +id; thread(); },
@@ -1455,7 +1502,7 @@ const ACT = {
   explain() { toChat(); send('', 'explain'); },
   solve(id) { toChat(); solveNow(AREAS[id] || id === 'all' ? id : id.split(',')); },
   mean(id) { toChat(); send('', 'mean', {mean:/^\d{1,9}$/.test(id) ? +id : id.split(',')}); }, quick:i => send(QUICK[+i]),
-  putaside:id => careTry('issue', {ids:id.split(',')}).then(() => thread()), takeback:id => careTry('issue', {ids:id.split(','), back:true}).then(() => thread()),
+  putaside:id => careTry('issue', {ids:id.split(',')}).then(() => render()), takeback:id => careTry('issue', {ids:id.split(','), back:true}).then(() => render()),
   async startpick(i) { const a = asking(); if (!a) return; const o = a.questions[0].options[+i]; if (o.label === 'Not now') { await careTry('notnow'); composer(); return; } S.care.ask = null; send('', 'answers', {answers:{id:a.id, items:[[o.label]]}}); },
   ask(id) { const [g, i] = id.split(':'); S.tray = false; tray(); send(g === 'idea' ? S.care.ideas[i].prompt : Object.values(PROMPTS)[g][i][1]); },
   dir(id) { if (!S.dirs.delete(id)) S.dirs.add(id); pane(true); const b = document.querySelector(`.dir[data-id="${CSS.escape(id)}"]`); if (b) b.focus({preventScroll:true}); },
@@ -1469,14 +1516,15 @@ const ACT = {
   async svcstop() { const k = S.svc; S.svc = null; try { await api('POST', `/api/service/${k}/cancel`, {}); } catch {} svcDraw(); },
   show(id) { openPane('fixes'); const f = $('#fix' + id); if (!f) return; f.scrollIntoView({block:'start'}); const b = f.querySelector('.acts button'); if (b) b.focus({preventScroll:true}); },
   allfixes() { S.allFixes = true; thread(); },
-  check:() => { S.tray = false; send('', true); },
+  retest:() => confirmBox(checked(P()) ? 'Test your project again?' : 'Test your project?', 'Testing only looks and changes nothing. You see each step in the chat.', 'Test', 'testgo'),
+  testgo() { $('#dlg').close(); ACT.scan('all'); },
   approve:id => decide(id, 'approve'), reject:id => decide(id, 'reject'), undo:id => decide(id, 'undo'),
   async approveall() { S.confirm = null; for (const f of whole(S.fixes).filter(f => f.status === 'pending').sort((a, b) => a.id - b.id)) try { await api('POST', `/api/fixes/${f.id}/approve`, {}); } catch (e) { toast(`${f.file}: ${e.message}`); } await refresh(false); },
   refix(id) { const f = S.fixes.find(f => f.id === +id); send(`Fix #${id} in ${f.file} no longer matches the file. Read the file again and propose a new fix for the same problem.`); },
   async file(id) { await loadFile(id); id.split('/').slice(0, -1).reduce((a, x) => { const p = a ? a + '/' + x : x; S.dirs.add(p); return p; }, ''); openPane('files'); }, nofile() { S.file = null; pane(); },
   confirm(id) { S.confirm = id; pane(true); const b = $('#pane .body .primary'); if (b) b.focus(); }, cancel() { S.confirm = null; pane(); thread(); },
   async test() {
-    const p = P(); if (S.testing) return; S.testing = p.id; openPane('tests'); render();
+    const p = P(); if (S.testing) return; S.testing = p.id; openPane(paneIs('details') && S.tab === 'deploy' ? 'deploy' : 'tests'); render();
     try { await api('POST', `/api/projects/${p.id}/test`, {run_code:store.get('acf_run_code') === '1'}); } catch (e) { toast(e.message); }
     S.testing = null; await refresh(true); thread(true); say('The check of your changes has finished');
     const broke = ((S.care || {}).open || []).filter(i => i.id[0] === 't').map(i => i.id); if (broke.length && FLAGS.auto && S.cur === p.id && how() !== 'report') solveNow(broke);
@@ -1488,16 +1536,23 @@ const ACT = {
   depcmd(id) { $('#dlg [name=command]').value = id; },
   async depreset() { $('#dlg').close(); await depDo('how', {reset:true}); },
   async forget() { try { await api('POST', `/api/projects/${S.cur}/secrets`, {part:S.part, deploy_password:'', deploy_key:'', deploy_key_passphrase:''}); } catch (e) { toast(e.message); } await refresh(false); },
-  newchat:() => confirmBox('Start a new conversation?', 'The messages for this project are deleted. Its report and fixes stay.', 'Start new', 'donewchat'),
-  async donewchat() { $('#dlg').close(); try { await api('POST', `/api/projects/${S.cur}/chat/reset`, {}); } catch (e) { toast(e.message); } await refresh(true); },
+  async newchat() { await chatDo({new:true}); $('#input').focus(); },
+  openchat:id => chatDo({open:+id}),
+  askrmchat(id) { S.rm = +id; confirmBox('Delete this chat?', 'Its messages are deleted. The project, its fixes and its other chats stay.', 'Delete', 'rmchat'); },
+  async rmchat() { $('#dlg').close(); await chatDo({remove:S.rm}); },
   askremove:() => confirmBox('Remove this project?', `This deletes the app\u2019s copy of ${esc(P().name)}, including fixes that are not live yet, and the copies kept for going back. Your original project and your live site are not touched.`, 'Remove project', 'remove'),
-  async remove() { $('#dlg').close(); try { await api('DELETE', `/api/projects/${S.cur}`); } catch (e) { toast(e.message); } S.cur = null; S.msgs = []; S.file = null; await refresh(true); },
+  async remove() { $('#dlg').close(); try { await api('DELETE', `/api/projects/${S.cur}`); } catch (e) { toast(e.message); } if (S.page) S.page = 'list'; S.cur = null; S.msgs = []; S.file = null; await refresh(true); },
   async copy(id, b) { try { await navigator.clipboard.writeText(id); b.textContent = 'Copied'; } catch { toast('Copying was blocked. Select the text and copy it.'); } },
   async addto(k, b) { b.disabled = true; b.textContent = 'Adding'; let err = ''; try { await api('POST', '/api/connect/' + k, {}); (S.added = S.added || {})[k] = true; } catch (e) { err = e.message; } connHTML(err); },
   async tunnel(a, b) { b.disabled = true; b.textContent = a === 'start' ? 'Creating' : 'Stopping'; let err = ''; try { S.tunnel = (await api('POST', '/api/connect/' + a, {})).tunnel; } catch (e) { err = e.message; } connHTML(err); },
-  board(id) { S.board = id; thread(); }, tofound() { S.board = 'todo'; toChat(); thread(); const l = document.querySelectorAll('#thread .found:not(.old)'); if (l.length) l[l.length - 1].scrollIntoView({block:'start'}); else ACT.tab('health'); }, towait(id) { S.fxOpen = +id; thread(); const el = $('#thread .review .fx.on'); if (el) el.scrollIntoView({block:'center'}); }, schedtwo:() => schedDialog(true),
+  board(id) { S.board = id; pane(true); }, tofound() { S.board = 'todo'; ACT.tab('health'); }, used:usedDialog, towait(id) { S.fxOpen = +id; thread(); const el = $('#thread .review .fx.on'); if (el) el.scrollIntoView({block:'center'}); }, schedtwo:() => schedDialog(true),
   async schedoff() { const s = S.care.schedule; try { await care('schedule', {security:{...s.security, every:'off'}, seo:{...s.seo, every:'off'}, news:s.news}); $('#dlg').close(); thread(); if (S.view === 'details') pane(); say('Automatic tests are off'); } catch (e) { toast(e.message); } },
-  async scan(id) { S.tray = false; S.scanFor = S.cur; toChat(); if (S.care) S.care.ask = null; try { await care('scan', AREAS[id] ? {areas:[id]} : {}); } catch (e) { S.scanFor = null; toast(e.message); } render(true); }, stopscan:() => careTry('stopscan'), schedule:schedDialog, site:siteDialog, webdata:webDialog, tools:toolsDialog, brief:briefDialog,
+  async scan(id) { S.tray = false; S.scanFor = S.cur; toChat(); if (S.care) S.care.ask = null; try { await care('scan', AREAS[id] ? {areas:[id]} : {}); } catch (e) { S.scanFor = null; toast(e.message); } render(true); if (S.scanFor && !scanning()) { await new Promise(r => setTimeout(r, 800)); if (S.scanFor) await afterScan(); } }, stopscan:() => careTry('stopscan'), schedule:schedDialog, site:siteDialog, webdata:webDialog, tools:toolsDialog, brief:briefDialog,
+  async ptab(id) { // the same settings screen, for another project
+    const [which, pid] = id.split(':'); if (pid === S.cur) return;
+    show('<p class="working">Loading</p>'); await ACT.project(pid); if (!$('#dlg').open) return;
+    const open = S.care && {site:siteDialog, schedule:schedDialog, webdata:webDialog, online:onlineDialog, brief:briefDialog}[which]; if (open) open(); else $('#dlg').close();
+  },
   understand() { $('#dlg').close(); toChat(); send('', 'understand'); },
   async alertai(id) { const a = S.care.alerts.find(a => a.id === +id); await careTry('alert', {id:+id, done:true}); toChat(); send(a.ask); },
   alertclose:id => careTry('alert', {id:+id}),
@@ -1540,10 +1595,11 @@ const ACT = {
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) ACT[b.dataset.act](b.dataset.id, b); });
 document.addEventListener('click', e => { if (S.useOpen && e.target.isConnected && !e.target.closest('#usage,#usechip,#dlg')) { S.useOpen = false; usage(); } if (S.optOpen && e.target.isConnected && !e.target.closest('#opts,#aichip')) { S.optOpen = false; opts(); } });
+$('#dlg').addEventListener('close', () => { if (S.page) drawPage(); }); // a setting may have changed in the window
 document.addEventListener('change', e => {
   if (e.target.closest('#opts')) { const t = e.target; if (t.name === 'otool') setTool(t.value); else if (t.name === 'omodel') { S.optTyping = t.value === '\u0001'; if (S.optTyping) { opts(); $('#opts [name=other]').focus(); } else setOpt({model:t.value}); } else if (t.name === 'oeffort') setOpt({effort:t.value}); else if (t.name === 'othink') setOpt({thinking:t.checked}); return; }
   const n = e.target.name;
-  if (n === 'how') { FLAGS.fixes = e.target.value !== 'report'; store.set('acf_flags', JSON.stringify(FLAGS)); if (FLAGS.fixes) careTry('changes', {changes:e.target.value}); else if (S.care && S.care.changes === 'instant') careTry('changes', {changes:'ask'}); else redrawTray(); return; }
+  if (n === 'how') { FLAGS.fixes = e.target.value !== 'report'; store.set('acf_flags', JSON.stringify(FLAGS)); const set = !FLAGS.fixes && !(S.care && S.care.changes === 'instant') ? Promise.resolve() : careTry('changes', {changes:FLAGS.fixes ? e.target.value : 'ask'}); set.then(drawPage); return; }
   if (e.target.dataset.tool) { care('tool', {tool:e.target.dataset.tool, on:e.target.checked}).then(toolsDialog).catch(x => { $('#toolerr').textContent = x.message; }); return; }
   if (/_every$/.test(n || '')) { const k = n.split('_')[0], f = e.target.form; f.querySelector(`[data-day=${k}]`).hidden = e.target.value !== 'week'; f.querySelectorAll(`[data-on=${k}]`).forEach(x => x.hidden = e.target.value === 'off'); }
   if (e.target.id === 'runcode') { store.set('acf_run_code', e.target.checked ? '1' : '0'); pane(true); const b = $('#runcode'); if (b) b.focus(); }
@@ -1553,9 +1609,8 @@ document.addEventListener('change', e => {
   if (e.target.dataset.dep) { S.depOpt[e.target.dataset.dep] = e.target.checked; const k = e.target.dataset.dep; pane(true); const b = $(`#pane [data-dep=${k}]`); if (b) b.focus(); return; }
   if (n === 'mode' && $('#depbuild')) { $('#depbuild').hidden = e.target.value === 'files'; $('#depfrom').hidden = e.target.value === 'build'; return; }
   const d = e.target.dataset;
-  if (d.area) FLAGS.areas = Object.keys(AREAS).filter(a => a === d.area ? e.target.checked : FLAGS.areas.includes(a));
   if (d.flag) FLAGS[d.flag] = e.target.type === 'checkbox' ? e.target.checked : e.target.value.trim();
-  if (d.area || d.flag) { store.set('acf_flags', JSON.stringify(FLAGS)); if (d.flag === 'auto') pane(); document.querySelectorAll('.tray [data-act=check]').forEach(b => b.disabled = !FLAGS.areas.length); }
+  if (d.flag) { store.set('acf_flags', JSON.stringify(FLAGS)); if (d.flag === 'auto') pane(); }
   if (n === 'provider') { const f = e.target.form; f.model.value = ''; f.base_url.value = ''; f.api_key.value = ''; aiFields(); }
   if (n === 'protocol') { e.target.form.port.value = e.target.value === 'sftp' ? 22 : 21; protoFields(); }
 });

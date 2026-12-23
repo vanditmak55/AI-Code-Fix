@@ -746,6 +746,8 @@ class Job:
         self.extra: dict[str, Any] = {}
         self.shots: dict[str, bytes] = {}
         self.through = 0
+        self.state: dict[str, dict] = {}  # how each check went, readable while the others still run
+        self.now: set[str] = set()
         said = [""]
 
         def once(t: str) -> None:
@@ -760,7 +762,7 @@ class Job:
 
     def run(self) -> dict:
         docker = preview.docker_status() == "ready"
-        state: dict[str, dict] = {}
+        state = self.state
         found: list[dict] = []
         lock = threading.Lock()
 
@@ -770,6 +772,7 @@ class Job:
             if why or self.cancel.is_set():
                 state[t] = {"ok": None, "note": why or "Stopped."}
                 return
+            self.now.add(t)
             self.step(STEPS[t])
             t0 = time.time()
             try:
@@ -782,6 +785,7 @@ class Job:
             except Exception as e:  # one tool that fails must not lose the others' results
                 state[t] = {"ok": False, "note": f"It failed: {type(e).__name__}: {str(e)[:200]}"}
             finally:
+                self.now.discard(t)
                 with lock:
                     self.through += 1
 
@@ -797,6 +801,11 @@ class Job:
             jobs = [pool.submit(one, t) for t in code + web] + [pool.submit(pages)]
             for j in jobs:
                 j.result()
+        if self.secret_files:  # counted on the line of the check that looks for secrets
+            for t in ("gitleaks", "betterleaks"):
+                if (state.get(t) or {}).get("ok"):
+                    state[t]["found"] += len(self.secret_files)
+                    break
         for f in self.secret_files:
             if any(t in self.tools for t in ("gitleaks", "betterleaks")):
                 found.append(finding("gitleaks", "security", "high", "A file with secrets is part of the project", "Everyone who gets the code gets what is in it.", "Take it out of the repository, add it to .gitignore, and replace the keys that were in it.", f))
