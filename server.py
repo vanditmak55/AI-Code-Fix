@@ -55,6 +55,7 @@ from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from starlette.routing import Route
 
+import apitest  # noqa: F401  (adds its test to checks)
 import checks
 import deploys
 import fitted
@@ -63,6 +64,7 @@ import online
 import onserver
 import plain
 import preview
+import signins
 import sources
 
 log = logging.getLogger("acf")
@@ -199,6 +201,9 @@ def setting(key: str, default: Any = None) -> Any:
 
 def set_setting(key: str, value: Any) -> None:
     x("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (key, json.dumps(value)))
+
+
+SIGNINS = signins.Signins(lambda: VAULT, setting, set_setting)
 
 
 # ============================================================================ projects, clone, paths
@@ -664,6 +669,7 @@ def after_move(pid: str, text: str) -> None:
     x("INSERT INTO chat(project_id,role,kind,content,ts) VALUES(?,?,?,?,?)", (pid, "assistant", "branch", text, time.time()))
     _FOUND.pop(pid, None)
     _SIDES.pop(pid, None)
+    _KINDS.pop(pid, None)
     if PREVIEWS.s["pid"] == pid and PREVIEWS.s["phase"] in ("starting", "running", "error"):
         with contextlib.suppress(preview.PreviewError):
             PREVIEWS.start(pid, CFG["work"] / pid, preview_plan(pid), VAULT.get(pid, "preview_env") or "")
@@ -1430,9 +1436,91 @@ _SCANS: dict[str, dict[str, Any]] = {}  # project -> what is being checked right
 _SCAN_LOCK = threading.Lock()  # one at a time: a browser and a code scanner need much memory
 
 
+# ---- what the project is, and which tests fit it
+PAGE_TESTS = {"crawl", "pages", "html", "psi", "rank"}  # they look at pages, so they say nothing about a project without any
+PAGE_FACTS = ("pages", "signals", "seen", "rank", "lighthouse", "psi", "look")
+FIT_AREAS = {"api": ("security", "bugs", "speed"), "code": ("security", "bugs")}
+_KINDS: dict[str, tuple[float, str]] = {}
+
+
+def kind_of(pid: str) -> str:
+    """A website ("site"), an API that other programs use ("api"), both, or only code ("code"). Read from the files."""
+    at, was = _KINDS.get(pid, (0.0, ""))
+    if not was or at < time.time() - 60:
+        root = CFG["work"] / pid
+        try:
+            was = preview.finder.what(root) if root.is_dir() else "site"
+        except OSError:
+            was = "site"
+        _KINDS[pid] = (time.time(), was)
+    return "site" if was == "code" and setting(f"site.{pid}") else was
+
+
+def fit_of(pid: str) -> dict:
+    kind, everything = kind_of(pid), bool(setting(f"alltests.{pid}"))
+    return {"kind": kind, "all": everything, "areas": list(AREAS) if everything else list(FIT_AREAS.get(kind, AREAS))}
+
+
+def not_for(pid: str) -> set[str]:
+    """The tools that have nothing to look at in this kind of project."""
+    f = fit_of(pid)
+    return set() if f["all"] or f["kind"] not in FIT_AREAS else PAGE_TESTS if f["kind"] == "api" else PAGE_TESTS | {"headers", "api"}
+
+
 def latest_scan(pid: str, back: int = 0) -> dict | None:
     r = q("SELECT data FROM scans WHERE project_id=? ORDER BY id DESC LIMIT 1 OFFSET ?", (pid, back), one=True)
-    return json.loads(r["data"]) if r else None
+    if not r:
+        return None
+    d, out = json.loads(r["data"]), not_for(pid)
+    if out:  # from before it was known what the project is, or from when the person wanted every test
+        areas = fit_of(pid)["areas"]
+        d["findings"] = [f for f in d["findings"] if f["tool"] not in out and f["area"] in areas]
+        d["tools"] = {t: v for t, v in d["tools"].items() if t not in out}
+        d["scores"] = {a: v for a, v in d["scores"].items() if a in areas}
+        d["about"] = {k: v for k, v in d["about"].items() if k not in PAGE_FACTS}
+    return d
+
+
+_PRINTS: dict[str, tuple[str, str]] = {}
+
+
+def fingerprint(pid: str) -> str:
+    """The same as long as no file of the project has changed. Files are only read again when their size or time says so."""
+    root, quick = CFG["work"] / pid, hashlib.sha256()
+    files = []
+    with contextlib.suppress(OSError):
+        for full, rel in walk_files(root):
+            st = full.stat()
+            files.append((full, rel, st))
+            quick.update(f"{rel}|{st.st_size}|{st.st_mtime_ns}\n".encode())
+    was = _PRINTS.get(pid)
+    if was and was[0] == quick.hexdigest():
+        return was[1]
+    h = hashlib.sha256()
+    for full, rel, st in files:
+        h.update(rel.encode() + b"\0")
+        with contextlib.suppress(OSError):
+            h.update(hashlib.sha256(full.read_bytes()).digest() if st.st_size < 20_000_000 else f"{st.st_size}|{st.st_mtime_ns}".encode())
+    _PRINTS[pid] = (quick.hexdigest(), h.hexdigest()[:20])
+    return _PRINTS[pid][1]
+
+
+def test_mark(pid: str) -> str:
+    """The same as long as testing again would look at the same thing with the same tools."""
+    about = [fingerprint(pid), setting(f"site.{pid}") or "", sorted(k for k, on in tools_on().items() if on), go_online(), setting(f"words.{pid}") or []]
+    return hashlib.sha256(json.dumps(about).encode()).hexdigest()[:20]
+
+
+def fresh_areas(pid: str, scan: dict | None, suits: dict[str, bool]) -> dict[str, bool]:
+    """The areas where testing again now would find the same: nothing has changed, and it is less than a day ago. After that, new weaknesses may have become known."""
+    now, on, net, out = test_mark(pid), tools_on(), go_online(), {}
+    done = (scan or {}).get("tools") or {}
+    for a in fit_of(pid)["areas"]:
+        want = [t for t in checks.TOOLS if a in fitted.AREAS_OF[t] and on[t] and suits.get(t) and (net or not checks.TOOLS[t].get("sends"))]
+        out[a] = bool(want) and all(
+            (v := done.get(t) or {}).get("mark") == now and v.get("at", 0) > time.time() - 86400 and v.get("ok") is not False and not str(v.get("note") or "").startswith(("Docker is", "Needs the preview"))
+            for t in want)
+    return out
 
 
 def tools_on() -> dict[str, bool]:
@@ -1447,7 +1535,10 @@ def fitting(pid: str) -> dict[str, bool]:
             continue
         small = rel.endswith((".yml", ".yaml")) and full.stat().st_size < 200_000
         names[rel] = full.read_bytes() if small else b""
-    return {t: fitted.fits(t, names) for t in checks.TOOLS}
+        if apitest.CODE.search(rel) or apitest.SPEC_FILE.search(rel):
+            names[rel] = full.read_bytes() if full.stat().st_size < 400_000 else b""
+    out = not_for(pid)
+    return {t: t not in out and fitted.fits(t, names) for t in checks.TOOLS}
 
 
 def scan_files(pid: str) -> tuple[dict[str, bytes], list[str]]:
@@ -1504,16 +1595,21 @@ def progress(pid: str) -> list[int] | None:
 def open_for_test(pid: str, only: list[str] | None, say: Callable[[str], None], cancel: threading.Event) -> None:
     """Pages can only be tested while the project runs. So start it, as the person would have to do otherwise. If that does not work, the code is tested anyway."""
     s = PREVIEWS.s
-    if (s["phase"] in ("starting", "running", "error") and (s["pid"] == pid or s["pid"] in _BUSY)) or setting(f"site.{pid}") or preview.docker_status() != "ready" or not any(checks.TOOLS[t].get("page") for t in only or checks.TOOLS):
+    if (s["phase"] in ("starting", "running", "error") and (s["pid"] == pid or s["pid"] in _BUSY)) or setting(f"site.{pid}") or preview.docker_status() != "ready" or not any(checks.TOOLS[t].get("page") for t in set(only or checks.TOOLS) - not_for(pid)):
         return
     plan = preview_plan(pid)
     if not plan["command"]:
         return
-    say("Opening your project, so that its pages can be tested. The first time takes a few minutes")
+    say(f"Starting your project, so that {'it' if kind_of(pid) in FIT_AREAS else 'its pages'} can be tested. The first time takes a few minutes")
     PREVIEWS.start(pid, project_dir(pid), plan, VAULT.get(pid, "preview_env") or "")
     until = time.time() + 900
     while PREVIEWS.state(pid)["phase"] == "starting" and time.time() < until and not cancel.is_set():
         time.sleep(1)
+
+
+def ok_in(tools: dict, area: str) -> set[str]:
+    """What an area's score was made from. Two scores can only be compared when this is the same."""
+    return {t for t, v in tools.items() if v.get("ok") and area in fitted.AREAS_OF.get(t, ())}
 
 
 def scan_project(pid: str, only: list[str] | None = None, step: Callable[[str], None] | None = None, cancel: threading.Event | None = None, open_pages: bool = False) -> dict:
@@ -1539,11 +1635,12 @@ def scan_project(pid: str, only: list[str] | None = None, step: Callable[[str], 
             at = (f"http://127.0.0.1:{s['host_port']}", s["name"], int(s["plan"]["port"])) if s["pid"] == pid and s["phase"] == "running" else None
             added = add_locks(files, at)
             on = tools_on()
-            suits = {t: fitted.fits(t, files) for t in checks.TOOLS}
+            out, mark = not_for(pid), test_mark(pid)
+            suits = {t: t not in out and fitted.fits(t, files) for t in checks.TOOLS}
             want = [t for t in checks.TOOLS if (t in only if only else True) and on[t] and suits[t]]
             if not go_online():
                 want = [t for t in want if not checks.TOOLS[t].get("sends")]
-            keys = {"psi_key": VAULT.get("tools", "psi_key"), "words": setting(f"words.{pid}") or [], **online_keys()}
+            keys = {"psi_key": VAULT.get("tools", "psi_key"), "words": setting(f"words.{pid}") or [], "kind": kind_of(pid), **online_keys()}
             res = checks.Job(PREVIEWS.instance, files, secret, say, job["cancel"], want, setting("tools.versions") or {}, keys, at, setting(f"site.{pid}") or "")
             job["job"] = res
             data = res.run()
@@ -1551,6 +1648,8 @@ def scan_project(pid: str, only: list[str] | None = None, step: Callable[[str], 
                 f["file"] = added.get(f["file"], f["file"])
         if job["cancel"].is_set():
             raise ToolError("Stopped.")
+        for v in data["tools"].values():
+            v.update(mark=mark, at=data["created"])
         old = latest_scan(pid)
         ran = {t for t, v in data["tools"].items() if v.get("ok")}
         if old:
@@ -1562,7 +1661,7 @@ def scan_project(pid: str, only: list[str] | None = None, step: Callable[[str], 
                 data["scores"].setdefault(a, v)
             data["about"] = {**old["about"], **data["about"]}
             was, now = {f["key"]: f for f in old["findings"] if f["tool"] in ran}, {f["key"] for f in data["findings"] if f["tool"] in ran}
-            data["new"], data["gone"], data["before"] = [k for k in now if k not in was and old["tools"].get(next(f["tool"] for f in data["findings"] if f["key"] == k), {}).get("ok")], [f["title"] for k, f in was.items() if k not in now], old["scores"]
+            data["new"], data["gone"], data["before"] = [k for k in now if k not in was and old["tools"].get(next(f["tool"] for f in data["findings"] if f["key"] == k), {}).get("ok")], [f["title"] for k, f in was.items() if k not in now], {a: v for a, v in old["scores"].items() if ok_in(old["tools"], a) == ok_in(data["tools"], a)}
             data["findings"].sort(key=lambda f: (checks.SEVERITIES.index(f["severity"]), f["area"], f["title"]))
         x("INSERT INTO scans(project_id,created,data) VALUES(?,?,?)", (pid, data["created"], json.dumps(data)))
         x("DELETE FROM scans WHERE project_id=? AND id NOT IN (SELECT id FROM scans WHERE project_id=? ORDER BY id DESC LIMIT 30)", (pid, pid))
@@ -1626,7 +1725,12 @@ def go_online() -> bool:
 
 
 def online_keys() -> dict[str, str]:
-    return {k: v for k in online.SERVICES if (v := VAULT.get("online", k))}
+    out = {k: v for k in online.SERVICES if (v := VAULT.get("online", k))}
+    if "firecrawl" not in out and (t := SIGNINS.token("firecrawl")):
+        out["firecrawl"] = t
+    if "tavily" not in out and (t := SIGNINS.token("tavily")):
+        out["tavily_signin"] = t
+    return out
 
 
 def _count_online(pid: str) -> None:
@@ -1935,6 +2039,7 @@ def tool_save_report(project_id: str, summary: str, scores: dict[str, int], issu
         clean.append({"area": area, "severity": sev, "title": title, "problem": problem, "suggestion": suggestion, "file": clip(it.get("file"), 300), "line": line, "fix_id": fid, "needs_owner": bool(it.get("needs_owner")) and fid is None})
     data = {"summary": clip(summary, 3000), "scores": clean_scores, "issues": clean, "not_checked": clip(not_checked, 2000), "created": time.time()}
     x("INSERT INTO reports(project_id,created,data) VALUES(?,?,?)", (project_id, data["created"], json.dumps(data)))
+    set_setting(f"look.{project_id}", {"mark": fingerprint(project_id), "at": data["created"]})
     return json.dumps({"saved": True, "issues": len(clean), "with_fix": sum(1 for c in clean if c["fix_id"]), "note": "The person can now read the report on the page."})
 
 
@@ -2286,14 +2391,16 @@ def preview_check(pid: str) -> dict | None:
     phase = PREVIEWS.state(pid)["phase"]
     if phase == "starting":
         return None
-    known = {p["path"]: p.get("status") for p in ((latest_scan(pid) or {}).get("about") or {}).get("pages") or [] if p.get("path")}
+    about = (latest_scan(pid) or {}).get("about") or {}
+    known = {p["path"]: p.get("status") for p in [*(about.get("pages") or []), *((about.get("api") or {}).get("calls") or [])] if p.get("path")}
+    word = "address" if kind_of(pid) == "api" else "page"
     fixed = [json.loads(r["info"] or "{}").get("page") for r in q("SELECT info FROM fixes WHERE project_id=? AND status='approved'", (pid,))]
     paths = list(dict.fromkeys(["/", *[p for p in fixed if p], *known]))[:15]
     if phase == "error":
         return {"pages": [{"path": "/", "status": "", "problem": "The project does not start.", "before": "ok" if known else None}], "newly_broken": ["/"], "compared": False, "preview": True}
-    out: dict[str, Any] = {"pages": [], "newly_broken": [], "compared": False, "preview": True}
+    out: dict[str, Any] = {"pages": [], "newly_broken": [], "compared": False, "preview": True, "word": word}
     for path in paths:
-        page = PREVIEWS.look(pid, path).get("page") or {"error": "The page did not answer."}
+        page = PREVIEWS.look(pid, path).get("page") or {"error": f"The {word} did not answer."}
         code, was = page.get("status"), known.get(path)
         problem = page.get("error") or (f"It answers with {code}." if code >= 500 or (code >= 400 and was and was < 400) else "")
         out["pages"].append({"path": path, "status": code or "", "problem": problem, "before": None if was is None else "ok" if was < 400 else f"It answered with {was}."})
@@ -2307,7 +2414,7 @@ def run_tests(pid: str, run_code: bool) -> dict:
     approved = [r["id"] for r in q("SELECT id FROM fixes WHERE project_id=? AND status='approved' ORDER BY id", (pid,))]
     changed = {r["file"] for r in q("SELECT file FROM fixes WHERE project_id=? AND status='approved'", (pid,))}
     syn = syntax_checks(pid, changed)
-    res: dict[str, Any] = {"at": time.time(), "run_code": run_code, "fixes_tested": approved, "syntax": syn, "tests": None, "site": None}
+    res: dict[str, Any] = {"at": time.time(), "run_code": run_code, "fixes_tested": approved, "syntax": syn, "tests": None, "site": None, "mark": fingerprint(pid)}
     ok = not syn["failed"]
     parts = [f"{sum(syn['checked'].values())} files read, {len(syn['failed']) or 'none'} with a mistake that stops it."]
     if run_code:
@@ -2321,7 +2428,7 @@ def run_tests(pid: str, run_code: bool) -> dict:
         res["site"] = site
         if site.get("preview"):
             ok = ok and not site["newly_broken"]
-            parts.append(f"{len(site['pages'])} {'page' if len(site['pages']) == 1 else 'pages'} opened, {len(site['newly_broken']) or 'none'} broken.")
+            parts.append(f"{len(site['pages'])} {site.get('word', 'page')}{'' if len(site['pages']) == 1 else 'es' if site.get('word') == 'address' else 's'} opened, {len(site['newly_broken']) or 'none'} broken.")
         elif "pages" in site:
             ok = ok and not site["newly_broken"]
             parts.append(f"{len(site['pages'])} pages opened, {len(site['newly_broken'])} broken" + (" by the fixes." if site["compared"] else "."))
@@ -2340,7 +2447,7 @@ def latest_test(pid: str) -> dict | None:
         return None
     d = json.loads(r["data"])
     now = [i["id"] for i in q("SELECT id FROM fixes WHERE project_id=? AND status='approved' ORDER BY id", (pid,))]
-    d["stale"] = now != d.get("fixes_tested")
+    d["stale"] = now != d.get("fixes_tested") or bool(d.get("mark")) and d["mark"] != fingerprint(pid)
     return d
 
 
@@ -2658,6 +2765,7 @@ def deploy_prepare(pid: str, job: dict, part: str = "") -> None:
         if not d.get("protocol"):
             raise ProjectError("Say where to deploy first.")
         _SIDES.pop(pid, None)
+        _KINDS.pop(pid, None)
         job["sign"] = deploy_sign(pid, part)
         job["step"] = "Reading the project"
         how = deploy_how(pid, part)
@@ -3051,7 +3159,7 @@ def check_message(pid: str, opts: Any) -> tuple[str, str, bool]:
     areas = opts.get("areas", list(AREAS))
     if not isinstance(areas, list) or not areas or any(a not in AREAS for a in areas):
         raise ProjectError("Choose at least one area to check.")
-    areas = [a for a in AREAS if a in areas]
+    areas = [a for a in AREAS if a in areas and a in fit_of(pid)["areas"]] or [a for a in AREAS if a in areas]
     fixes = opts.get("fixes", True) is not False
     important = opts.get("important_only") is True
     folder = str(opts.get("folder") or "").strip().strip("/")
@@ -3093,6 +3201,12 @@ def system_prompt(pid: str, with_state: bool) -> str:
     return s
 
 
+KIND_SAYS = {
+    "api": "What this project is: an API, which other programs use and people do not open. Only safety, whether it works properly, and speed matter here. Do not test, score or propose anything about pages, Google, crawlers, accessibility or design, unless the person asks for it.",
+    "code": "What this project is: code without pages or addresses that could be opened. Only safety and whether it works properly matter here. Do not test, score or propose anything about pages, Google, crawlers, speed, accessibility or design, unless the person asks for it.",
+}
+
+
 def state_block(pid: str) -> str:
     how = "How changes are handled: the person chose to have them made AT ONCE. What you propose is applied to the working copy right away; say what you changed. Use ask_person before anything that removes a feature, changes what the business says, its prices or its look, or that you are not sure about." if at_once(pid) else "How changes are handled: the person approves each one before it is applied."
     how = f"Branch: {project_row(pid)['branch'] or 'none'}. The person can switch branches or fetch newer code between messages, so read a file again before you change it.\n" + how
@@ -3100,7 +3214,9 @@ def state_block(pid: str) -> str:
     net = "The internet: on. Search when it helps." if go_online() else "The internet: the person switched it off. Do not search the web."
     site = setting(f"site.{pid}")
     where = f"The live address of this project: {site}" if site else "The live address of this project is not known. Where a full address is needed, ask for it; never use the preview's address."
-    return "\n".join((how, look, net, where, fixes_block(pid)))
+    f = fit_of(pid)
+    what = KIND_SAYS.get(f["kind"], "") if not f["all"] else ""
+    return "\n".join(t for t in (how, what, look, net, where, fixes_block(pid)) if t)
 
 
 def fixes_block(pid: str) -> str:
@@ -4520,6 +4636,8 @@ _NEWS: dict[str, Any] = {"busy": False, "failed": []}
 def alerts(pid: str, everything: bool = False) -> list[dict]:
     rows = q("SELECT * FROM alerts WHERE project_id IN (?, '')" + ("" if everything else " AND status='open'") + " ORDER BY created DESC LIMIT 60", (pid,))
     out = [{**json.loads(r["data"]), "id": r["id"], "at": r["created"], "status": r["status"]} for r in rows]
+    if any(a["kind"] == "seo" for a in out) and "seo" not in fit_of(pid)["areas"]:
+        out = [a for a in out if a["kind"] != "seo"]  # news from Google says nothing about a project without pages
     return sorted(out, key=lambda a: checks.SEVERITIES.index(a["severity"]))
 
 
@@ -4661,17 +4779,20 @@ def refresh_web(pid: str) -> list[str]:
 def care_json(pid: str) -> dict:
     scan, now, sched = latest_scan(pid), datetime.now(), schedule(pid)
     on, ver, suits = tools_on(), setting("tools.versions") or {}, fitting(pid)
+    test, look = latest_test(pid), setting(f"look.{pid}") or {}
+    opened = bool((test or {}).get("site") and "pages" in test["site"]) or not (PREVIEWS.s["pid"] == pid and PREVIEWS.s["phase"] == "running")
     if scan:
         scan["about"] = {k: v for k, v in scan["about"].items() if k != "packages"}
         scan["findings"] = [{**f, "kind": plain.of(f)} for f in scan["findings"]]
     web = {k: {"from": v.get("from"), "at": v.get("at"), "totals": v.get("search") or {}, "queries": (v.get("queries") or (v.get("search") or {}).get("queries") or [])[:10], "links": (v.get("links") or [])[:10], "links_total": v.get("links_total"), "visits": v.get("visits")} for k, v in (setting(f"web.{pid}") or {}).items()}
     return {
         "brief": brief_of(pid), "brief_parts": BRIEF, "brief_tried": setting(f"brief.tried.{pid}") == "1", "changes": setting(f"changes.{pid}") or "ask", "site": setting(f"site.{pid}") or "", "guess": "" if setting(f"site.{pid}") else guess_site(pid),
+        "fit": fit_of(pid), "fresh": fresh_areas(pid, scan, suits), "test_fresh": bool(test and not test["stale"] and opened), "look": {"at": look.get("at"), "fresh": bool(look) and look["mark"] == fingerprint(pid)},
         "scan": scan, "words": plain.words({f["kind"] for f in scan["findings"]}) if scan else {}, "scanning": (_SCANS.get(pid) or {}).get("step"), "progress": progress(pid), "ask": {k: v for k, v in (setting(f"ask.{pid}") or {}).items() if k not in ("about", "picks")} or None, "docker": preview.docker_status(),
         "tools": [{"id": k, "on": on[k], "version": (ver.get(k) or {}).get("version") or t.get("version") or "", "key_set": VAULT.has("tools", t["key"]) if t.get("key") else None, **{f: t.get(f) for f in ("label", "area", "does", "sends", "licence", "instead", "live", "page", "for", "size", "own")}, "fits": suits[k], "areas": fitted.AREAS_OF[k]} for k, t in checks.TOOLS.items()],
         "schedule": {**sched, "next": {k: next_slot(sched[k], now) for k in KINDS_OF_CHECK}, "last": setting(f"sched.last.{pid}") or {}}, "news": {"at": setting("news.at", 0), "busy": _NEWS["busy"], "failed": _NEWS["failed"]},
         "alerts": alerts(pid), "web": web, "keys": {k: VAULT.has(pid, k + "_key") for k in ("google", "bing")}, "ga4": setting(f"ga4.{pid}") or "",
-        "online": {"on": go_online(), "words": setting(f"words.{pid}") or [], "services": [{"id": k, **v, "key_set": VAULT.has("online", k)} for k, v in online.SERVICES.items()]},
+        "online": {"on": go_online(), "words": setting(f"words.{pid}") or [], "services": [{"id": k, **v, "key_set": VAULT.has("online", k), "signin": k in signins.SERVICES, "signed_in": VAULT.has("signin", k)} for k, v in online.SERVICES.items()]},
         "open": [{k: i.get(k) or "" for k in ("id", "area", "severity", "kind")} for i in open_issues(pid)], "ignored": ignored(pid), "ideas": setting(f"ideas.{pid}") or [], "running": pid in _SCHED_NOW,
     }
 
@@ -4713,6 +4834,8 @@ async def care_do(pid: str, act: str, b: dict) -> dict | None:
     elif act == "stopscan":
         if pid in _SCANS:
             _SCANS[pid]["cancel"].set()
+    elif act == "alltests":
+        set_setting(f"alltests.{pid}", b.get("on") is True)
     elif act == "changes":
         if b.get("changes") not in ("ask", "instant"):
             raise ProjectError("Choose ask or instant.")
@@ -4866,12 +4989,13 @@ async def scheduled_run(pid: str, kind: str) -> None:
         try:
             scan = await asyncio.to_thread(scan_project, pid, list(KINDS_OF_CHECK[kind]))
         except (ToolError, preview.PreviewError) as e:
-            add_alert(pid, news.item(f"sched:{kind}:{int(time.time())}", "check", "medium", f"The planned {'Google' if kind == 'seo' else 'safety'} check did not run", str(e)))
+            add_alert(pid, news.item(f"sched:{kind}:{int(time.time())}", "check", "medium", f"The planned {'safety' if kind == 'security' else 'Google' if kind_of(pid) not in FIT_AREAS else 'speed'} check did not run", str(e)))
             return
         if kind == "seo" and (VAULT.has(pid, "google_key") or VAULT.has(pid, "bing_key")):
             await asyncio.to_thread(refresh_web, pid)
         new = [f for f in scan["findings"] if f["key"] in (scan.get("new") or ([g["key"] for g in scan["findings"]] if "before" not in scan else []))]
-        name = "Google and pages" if kind == "seo" else "Safety"
+        pages = kind_of(pid) not in FIT_AREAS or fit_of(pid)["all"]
+        name = "Safety" if kind == "security" else "Google and pages" if pages else "Works properly and speed"
         worst = min((checks.SEVERITIES.index(f["severity"]) for f in new), default=3)
         note = ""
         open_now = [f for f in scan["findings"] if f["severity"] != "low" and (f["area"] == "security") == (kind == "security")]
@@ -5017,7 +5141,7 @@ async def api_state(request: Request) -> Response:
     claude = await asyncio.to_thread(claude_info)
     return JSONResponse({
         "projects": [project_json(r) for r in q("SELECT * FROM projects ORDER BY created DESC")],
-        "ai": {**s, "api_key_set": VAULT.has("ai", "api_key"), "providers": {k: {"label": v["label"], "default_model": v["default_model"], "base": v["base"]} for k, v in PROVIDERS.items()}},
+        "ai": {**s, "api_key_set": VAULT.has("ai", "api_key"), "signed_in": VAULT.has("signin", "openrouter"), "providers": {k: {"label": v["label"], "default_model": v["default_model"], "base": v["base"]} for k, v in PROVIDERS.items()}},
         "claude_code": {k: claude[k] for k in ("installed", "logged_in")},
         "cli": {k: await asyncio.to_thread(public_cli_info, k, request.query_params.get("fresh") == "1") for k in CLI_KINDS},
         "accounts": {k: await asyncio.to_thread(account_status, k) for k in ("claude_code", "codex")},
@@ -5084,6 +5208,37 @@ async def github_callback(request: Request) -> Response:
     text = html.escape(problem) if problem else "GitHub is connected. You can close this tab and go back to the app."
     return Response(f"<!DOCTYPE html><meta charset=utf-8><meta name=viewport content='width=device-width'><title>GitHub</title><body style='font:16px system-ui;max-width:30em;margin:20vh auto;padding:0 20px'><p>{text}</p>",
                     media_type="text/html", headers={"Cache-Control": "no-store"}, status_code=400 if problem else 200)
+
+
+async def signin_callback(request: Request) -> Response:
+    g = request.query_params
+    name, problem = await asyncio.to_thread(SIGNINS.finish, g.get("state", ""), g.get("code", ""), "error" in g)
+    if name == "openrouter" and not problem:
+        VAULT.set("ai", "api_key", VAULT.get("signin", name))
+        for k, v in (("ai.engine", "api"), ("ai.provider", "openrouter"), ("ai.model", "openrouter/auto"), ("ai.base_url", "")):
+            set_setting(k, v)
+    text = html.escape(problem or f"{signins.SERVICES[name]['label']} is connected. You can close this tab and go back to the app.")
+    return Response(f"<!DOCTYPE html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width'><title>Signed in</title><body style='font:16px system-ui;max-width:30em;margin:20vh auto;padding:0 20px'><p>{text}</p>",
+                    media_type="text/html", headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}, status_code=400 if problem else 200)
+
+
+async def api_service(request: Request) -> Response:
+    """Connect or disconnect a service by signing in there."""
+    name, act = request.path_params.get("name", ""), request.path_params.get("act")
+    try:
+        if act == "start":
+            port = request.headers["host"].rsplit(":", 1)[-1]  # the host was checked by Guard
+            url = await asyncio.to_thread(SIGNINS.start, name, f"http://localhost:{port}/connect/callback")
+            return JSONResponse({**SIGNINS.state(), "authorize": url})
+        if act == "cancel":
+            SIGNINS.cancel()
+        elif act == "forget" and name in signins.SERVICES:
+            await asyncio.to_thread(SIGNINS.forget, name)
+        elif act:
+            return jerr("Unknown action.", 404)
+    except signins.SigninError as e:
+        return jerr(str(e))
+    return JSONResponse(SIGNINS.state())
 
 
 async def api_github(request: Request) -> Response:
@@ -5186,6 +5341,8 @@ async def api_ai(request: Request) -> Response:
     set_setting("ai.base_url", base)
     if "api_key" in b:
         VAULT.set("ai", "api_key", str(b["api_key"] or ""))
+        if VAULT.has("signin", "openrouter") and VAULT.get("signin", "openrouter") != b["api_key"]:
+            SIGNINS.forget("openrouter")
     return JSONResponse({**ai_settings(), "api_key_set": VAULT.has("ai", "api_key")})
 
 
@@ -5965,6 +6122,9 @@ def build_control_app() -> Starlette:
         Route("/api/fixes/{fid}/{action}", api_fix_action, methods=["POST"]),
         Route("/api/folder/pick", api_pick_folder, methods=["POST"]),
         Route("/github/callback", github_callback),
+        Route("/connect/callback", signin_callback),
+        Route("/api/service", api_service),
+        Route("/api/service/{name}/{act}", api_service, methods=["POST"]),
         Route("/api/github", api_github),
         Route("/api/github/{act}", api_github, methods=["GET", "POST"]),
         Route("/api/connect", api_connect),

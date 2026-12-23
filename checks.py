@@ -582,8 +582,9 @@ def run_headers(ctx: "Job") -> list[dict]:
         if bad:
             out.append(finding("headers", "security", sev, title, detail, fix + " " + where))
 
-    miss(not csp, "medium", "No Content-Security-Policy", "Without it, a script that gets into a page can do anything there.", "Start with Content-Security-Policy-Report-Only, then enforce it once nothing breaks.")
-    miss("frame-ancestors" not in csp and not h.get("x-frame-options"), "medium", "Other sites can show this site inside theirs", "That allows tricking visitors into clicking things (clickjacking).", "Send X-Frame-Options: SAMEORIGIN or the frame-ancestors policy.")
+    pages = ctx.keys.get("kind") != "api"  # these two protect pages, not answers to programs
+    miss(pages and not csp, "medium", "No Content-Security-Policy", "Without it, a script that gets into a page can do anything there.", "Start with Content-Security-Policy-Report-Only, then enforce it once nothing breaks.")
+    miss(pages and "frame-ancestors" not in csp and not h.get("x-frame-options"), "medium", "Other sites can show this site inside theirs", "That allows tricking visitors into clicking things (clickjacking).", "Send X-Frame-Options: SAMEORIGIN or the frame-ancestors policy.")
     miss(h.get("x-content-type-options", "").lower() != "nosniff", "low", "Browsers may guess file types", "", "Send X-Content-Type-Options: nosniff.")
     miss(not h.get("referrer-policy"), "low", "No referrer policy", "Full page addresses can be passed on to other sites.", "Send Referrer-Policy: strict-origin-when-cross-origin.")
     miss(site.live and bool(re.search(r"\d+\.\d+", h.get("server", "") + h.get("x-powered-by", ""))), "low", "The server tells its version", f"It answers with {h.get('server', '')} {h.get('x-powered-by', '')}".strip() + ", which helps attackers choose.", "Hide the version.")
@@ -784,11 +785,11 @@ class Job:
                 with lock:
                     self.through += 1
 
-        code = [t for t in self.tools if t not in ("crawl", "pages", "html") and not TOOLS[t].get("live") and t != "headers"]
-        web = [t for t in self.tools if t not in ("crawl", "pages", "html") and t not in code]
+        code = [t for t in self.tools if t not in ("crawl", "pages", "html", "api") and not TOOLS[t].get("live") and t != "headers"]
+        web = [t for t in self.tools if t not in ("crawl", "pages", "html", "api") and t not in code]
 
         def pages() -> None:  # the crawler finds the pages the browser then opens
-            for t in ("crawl", "pages", "html"):
+            for t in ("api", "crawl", "pages", "html"):  # one after the other, so that the times measured are not each other's fault
                 if t in self.tools:
                     one(t)
 

@@ -131,7 +131,7 @@ def test_a_full_test_opens_the_project_so_that_its_pages_are_tested(pid, runs): 
     go(["osv", "gitleaks"])
     assert not seen, "tests that only read the code do not need it"
     go()
-    assert seen == [pid] and "Opening your project" in said[0]
+    assert seen == [pid] and "Starting your project" in said[0]
     go()
     assert seen == [pid], "it runs already"
     s.update(pid="another", phase="running")

@@ -3,6 +3,7 @@ Searches go through a service the person connects (Firecrawl, Tavily or Brave), 
 Claude, ChatGPT and Gemini can also search by themselves, on the person's own plan."""
 from __future__ import annotations
 
+import json
 import re
 import socket
 import ssl
@@ -22,6 +23,7 @@ SERVICES: dict[str, dict[str, str]] = {
     "brave": {"label": "Brave Search", "does": "Searches the web with Brave's own index", "link": "https://api-dashboard.search.brave.com", "free": "Needs an account with Brave"},
 }
 MAX_TEXT = 14_000
+TAVILY_MCP = "https://mcp.tavily.com/mcp/"
 
 
 class OnlineError(Exception):
@@ -43,19 +45,70 @@ def _ask(method: str, url: str, name: str, **kw: Any) -> dict:
     return d
 
 
+def _tavily(text: str, token: str, limit: int) -> list[tuple]:
+    """Tavily's sign-in only opens its MCP server, not the address that takes keys."""
+    head = {"authorization": "Bearer " + token, "accept": "application/json, text/event-stream"}
+
+    def say(n: int | None, method: str, params: dict) -> dict:
+        body = {"jsonrpc": "2.0", "method": method, "params": params, **({"id": n} if n else {})}
+        try:
+            r = httpx.post(TAVILY_MCP, json=body, headers=head, timeout=45, trust_env=False)
+        except httpx.HTTPError:
+            raise OnlineError("Tavily did not answer.")
+        if r.status_code in (401, 403):
+            raise OnlineError("Tavily did not accept the sign-in.")
+        if r.status_code in (402, 429):
+            raise OnlineError("Tavily's limit is used up for now.")
+        if r.status_code >= 400:
+            raise OnlineError(f"Tavily refused: {r.status_code}")
+        if r.headers.get("mcp-session-id"):
+            head["mcp-session-id"] = r.headers["mcp-session-id"]
+        for part in [x[5:] for x in r.text.splitlines() if x.startswith("data:")] or [r.text]:
+            try:
+                d = json.loads(part)
+            except ValueError:
+                continue
+            if n and isinstance(d, dict) and d.get("id") == n:
+                if d.get("error"):
+                    raise OnlineError("Tavily refused: " + str((d["error"] or {}).get("message") if isinstance(d["error"], dict) else d["error"])[:160])
+                return d.get("result") or {}
+        if n:
+            raise OnlineError("Tavily did not answer.")
+        return {}
+
+    say(1, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "cah", "version": "1"}})
+    say(None, "notifications/initialized", {})
+    tool = next((t["name"] for t in say(2, "tools/list", {}).get("tools") or [] if re.search(r"search$", str(t.get("name")))), "tavily_search")
+    res = say(3, "tools/call", {"name": tool, "arguments": {"query": text, "max_results": limit}})
+    said = "\n".join(str(c.get("text") or "") for c in res.get("content") or [] if isinstance(c, dict))
+    if res.get("isError"):
+        raise OnlineError("Tavily refused: " + said[:160])
+    d = res.get("structuredContent")
+    if not isinstance(d, dict):
+        try:
+            d = json.loads(said)
+        except ValueError:
+            d = {}
+    if isinstance(d, dict) and isinstance(d.get("results"), list):
+        return [(x.get("title"), x.get("url"), x.get("content")) for x in d["results"] if isinstance(x, dict)]
+    return [(m[1], m[2], m[3]) for m in re.finditer(r"(?m)^Title: (.*)\nURL: (\S+)\n(?:Content: )?([^\n]*)", said)]
+
+
 def search(text: str, keys: dict[str, str], limit: int = 8) -> tuple[list[dict], str]:
     """Results as title, url and text, and the name of the service that gave them."""
     text = re.sub(r"\s+", " ", str(text or "")).strip()
     if not 2 <= len(text) <= 200:
         raise OnlineError("Search with 2 to 200 characters.")
     bad = []
-    for k in [k for k in SERVICES if keys.get(k)] or ["firecrawl"]:
+    for k in [k for k in SERVICES if keys.get(k) or keys.get(k + "_signin")] or ["firecrawl"]:
         name = SERVICES[k]["label"]
         try:
             if k == "firecrawl":
                 d = _ask("POST", "https://api.firecrawl.dev/v2/search", name, json={"query": text, "limit": limit}, headers={"authorization": "Bearer " + keys[k]} if keys.get(k) else {})
                 got = d.get("data") or {}
                 rows = [(r.get("title"), r.get("url"), r.get("description")) for r in (got.get("web") or [] if isinstance(got, dict) else got)]
+            elif k == "tavily" and not keys.get(k):
+                rows = _tavily(text, keys["tavily_signin"], limit)
             elif k == "tavily":
                 d = _ask("POST", "https://api.tavily.com/search", name, json={"query": text, "max_results": limit}, headers={"authorization": "Bearer " + keys[k]})
                 rows = [(r.get("title"), r.get("url"), r.get("content")) for r in d.get("results") or []]
@@ -65,7 +118,7 @@ def search(text: str, keys: dict[str, str], limit: int = 8) -> tuple[list[dict],
             return [{"title": str(t or "")[:200], "url": str(u), "text": str(x or "")[:500]} for t, u, x in rows if re.match(r"https?://", str(u or ""))][:limit], name
         except OnlineError as e:
             bad.append(str(e))
-    if not any(keys.get(k) for k in SERVICES):
+    if not any(keys.get(k) or keys.get(k + "_signin") for k in SERVICES):
         raise OnlineError("No search service is connected, and Firecrawl's free access does not work from this network. " + bad[-1][:120])
     raise OnlineError(" ".join(bad))
 

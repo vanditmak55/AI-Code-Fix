@@ -35,6 +35,14 @@ SAY: dict[str, tuple[str, str, str, str]] = {
     "certificate": ("Your site's security certificate runs out soon", "", "After that day browsers show a big warning and refuse to open your site.", "It is renewed, best automatically from then on."),
     "openfile": ("A private file can be opened by anyone", "", "It can give away passwords or data. People search for exactly these files.", "The file can no longer be opened from outside. Passwords in it have to be replaced."),
     "server": ("Server settings that could be safer", "{n} server settings that could be safer", "The way the server is set up leaves more open than needed.", "Only what is needed stays open."),
+    # ---- programs that other programs talk to
+    "apierror": ("Some requests end with an error", "", "Other programs ask yours for information at certain addresses. Some of them get an error instead of an answer, so whatever depends on it stops working.", "Those requests get a proper answer again."),
+    "apidead": ("Some requests never get an answer", "", "Programs that ask have to wait until they give up. For their users it looks as if everything hangs.", "Every request gets an answer in time."),
+    "apibroken": ("Some answers arrive damaged", "", "Your project sends something other programs cannot read, so they treat it as a failure.", "The answers can be read again."),
+    "apibusy": ("Your project cannot reach another service it needs", "", "Part of what it answers comes from somewhere else, and that place did not respond during the test.", "It copes with such moments, for example by using the last good answer."),
+    "apilost": ("The instructions name addresses that do not exist", "", "Developers who follow the instructions for your project get “not found”.", "Instructions and project match again."),
+    "apislow": ("Some answers take long", "", "Everything that uses your project has to wait along with it.", "Answers arrive sooner."),
+    "apibig": ("Some answers are larger than needed", "", "They cost waiting time and mobile data.", "Answers are smaller and arrive sooner."),
     # ---- being found
     "title": ("Page headlines on Google are missing or not clear", "", "The title is the blue line people click on in search results. Without a good one, fewer people click.", "Each page gets its own clear headline."),
     "description": ("The short text under your Google result is missing", "", "Google picks some text by itself, which often does not make people want to click.", "Each page gets a short text that says what people find there."),
@@ -82,6 +90,8 @@ SAY: dict[str, tuple[str, str, str, str]] = {
 }
 
 _RULES = [(re.compile(p), k) for k, p in (
+    ("apierror", r"^API addresses that answer with an error"), ("apidead", r"^API addresses that do not answer"), ("apibroken", r"^API answers that cannot be read"), ("apibusy", r"^API addresses that cannot reach"),
+    ("apilost", r"^API addresses that are described"), ("apislow", r"^API addresses that answer slowly"), ("apibig", r"^API answers (that are very large|are sent without)"), ("debug", r"^API errors show the inside"),
     ("parts", r"known security holes?$"), ("secretfile", r"^A file with secrets"), ("secret", r"^A secret is written|key that signs logins"),
     ("database", r"database|SQL injection"), ("takeover", r"system command|run as code|unserialize|YAML is read unsafely"), ("script", r"unescaped|inserted as HTML|\(XSS\)"),
     ("readfile", r"which file is opened"), ("redirect", r"^Redirect to an address"), ("inside", r"server opens an address"), ("login", r"tokens are accepted unsigned"),

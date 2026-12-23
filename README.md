@@ -24,15 +24,21 @@ On macOS or Linux: `python3 -m venv .venv && .venv/bin/pip install -r requiremen
 
 The look follows ARK TMS: warm paper colours, thin lines, one ARK blue, IBM Plex, and a matching dark theme. The colours are the variables at the top of `static/index.html`. The logo and fonts are in `static/brand/` (IBM Plex: SIL Open Font License, `OFL.txt`), so the page loads nothing from other websites.
 
-Projects on the left, the conversation in the middle, and on the right either the **Preview** or the **Details**: Tests, Health, Fixes, Report, Files, Upkeep and Deploy. The bar under the project name shows the steps and offers the next one. Checks and messages are only possible once an AI is connected and the project is cloned; until then the page shows those two steps, and the server refuses requests. **Stop** ends a running check. **Undo** takes an approved fix out of the working copy again, or reopens a skipped one; it does not change what is already on your server. **Tests and prompts** holds the tests, suggestions made for this project, ready-made prompts, your own saved prompts, and the options (how changes are handled, thorough check). **Files** shows the working copy as a tree, without files that hold secrets, and marks what was changed.
+Projects on the left, the conversation in the middle, and on the right one of three views, opened with the buttons at the top: the **Preview**, the **Files** (file symbol), or the list symbol with **Tests, Results, Fixes** and **Deploy**. What happens by itself, and the connections, are under **Project settings**. The bar under the project name shows the steps and offers the next one. Checks and messages are only possible once an AI is connected and the project is cloned; until then the page shows those two steps, and the server refuses requests. **Stop** ends a running check. **Undo** takes an approved fix out of the working copy again, or reopens a skipped one; it does not change what is already on your server. **Tests and prompts** holds the tests, suggestions made for this project, ready-made prompts, your own saved prompts, and the options (how changes are handled, thorough check). **Files** shows the working copy as a tree, without files that hold secrets, and marks what was changed.
 
 **What was found, in everyday words.** Every test puts its list into the chat. Findings of one kind are one line (69 outdated packages are one thing to decide), grouped into *Fix these first*, *Fix these soon* and *Small things*. Each line opens to what it means and what gets better, with **Fix this for me**, **What does this mean for me?** and **Leave it as it is**. The technical text and the files are under **For a developer**. Three numbers on top show what is found and not fixed yet, what waits for your yes, and what is fixed. The words are in `plain.py`; `tests/test_plain.py` keeps technical words out of them. The AI gets the same rule (`PLAIN_TALK` in `server.py`) and answers in the language you write in.
 
 **One button.** **Test my project** runs every test. If the project is not running it is opened first, so that its pages are tested too. **Test automatically** does it every day, week or month.
 
+**Only the tests that fit.** The app reads from the files what the project is: a website, an API that other programs use, both, or only code (`what` in `detect.py`). For an API it shows Safety, Works properly and Speed, and leaves out the tests for pages; **Show all tests** brings them back for that project. *Test my project*, the automatic tests, the results and the AI all follow the same choice.
+
+**Testing an API.** `apitest.py` asks its addresses the way another program would, and looks at whether each one answers, whether the answer is whole, and how long it takes. The addresses and example values come from the API's own description (OpenAPI or Swagger), or else from the code. It only reads (GET), leaves out addresses that sound as if they do something, and stops when the project says it is asked too often.
+
+**Nothing changed, no second test.** The test buttons are only there when testing again could find something else: a file, the live address or a tool has changed, or a day has passed and new weaknesses may have become known.
+
 **Versions (branches).** Press the version next to the project name to switch. Every branch keeps its own copy, fixes, tests and reports. **Get the newest version** fetches new commits and puts the approved fixes into them again; one that no longer fits waits for you.
 
-## Looking after a project (Health and Upkeep)
+## Looking after a project
 
 **What the AI knows.** When a project is added and an AI is connected, the AI reads it once and saves a short brief: what it is, features, pages, colours and components, tone, how a new page is added, what to be careful with. Every AI gets it with every request, so a new page or text fits. You can read and correct it. It uses your AI plan.
 
@@ -45,6 +51,7 @@ Projects on the left, the conversation in the middle, and on the right either th
 | OSV-Scanner | packages with known holes | package names and versions, to osv.dev |
 | Gitleaks, or Betterleaks | secrets in the code | nothing |
 | Semgrep, with the rules in `rules/code.yml` | risky code | nothing |
+| Address tester (part of this app) | whether the addresses of an API answer, properly and fast | nothing |
 | Site protection, Site crawler (part of this app) | headers, cookies, public files; titles, links, sitemap, robots, AI crawlers | nothing |
 | Lighthouse and axe | speed, accessibility, page errors, phone layout | nothing |
 | Biome, Ruff, PHPStan, ShellCheck | mistakes in JavaScript, Python, PHP and shell scripts | nothing |
@@ -63,7 +70,7 @@ Semgrep's own rule collection may not be used in products for others, so this ap
 
 **Questions.** When only you can decide something, the AI asks in the message box, with options and a field for your own answer. **Decide for me** leaves it to the AI.
 
-**Internet.** Claude, ChatGPT and Gemini look things up with their own web search, on your plan. Firecrawl, Tavily or Brave Search can be connected with your own key: they add search positions, web search for API keys, and Firecrawl reads pages that need JavaScript. Pages are opened only at public https addresses, with a limit per run, and the AI is told never to put code or keys into a search. **Upkeep → Internet** switches all of it off.
+**Internet.** Claude, ChatGPT and Gemini look things up with their own web search, on your plan. Firecrawl and Tavily can be connected by signing in there, or with a key; Brave Search only with a key. They add search positions, web search for API keys, and Firecrawl reads pages that need JavaScript. Pages are opened only at public https addresses, with a limit per run, and the AI is told never to put code or keys into a search. **Project settings → Internet search** switches all of it off.
 
 **Test automatically.** Every day, week or month, at the time you choose, for safety, Google and pages, or both; each can also get its own time. A run fetches the newest security notices first, tests the live address, looks things up online, and puts the result into the chat. It either only tells you what is new, or the AI also prepares the fixes and asks you. It runs only while this app is open; a missed test runs the next time.
 
@@ -80,7 +87,7 @@ Pressing **Put it live** uploads nothing yet. The app first makes the project re
 - **Files somebody changed directly on the server** are shown with the difference and stay as they are, unless you tick the box to replace them.
 - **Projects that need a build** (Vite, Vue CLI, Create React App, Angular and others with a `build` script) are built in Docker, and the finished folder goes up instead of the source. **Change** beside "What is uploaded" sets the command, the folder and the settings for the live site. If the code asks for a setting that has no value, you are told before the upload.
 - **Files with passwords or keys** (`.env`, private keys, `.npmrc`, `credentials.json`) are never uploaded. Put them on the server yourself.
-- **The live pages are opened afterwards**, when the live address is set under Upkeep. Pages that worked before and do not any more are listed next to the undo button.
+- **The live pages are opened afterwards**, when the live address is set under Project settings. Pages that worked before and do not any more are listed next to the undo button.
 
 The copies are in `backups/`, which only your user account can read and git ignores. They are deleted together with the project. A database is not part of a deploy, so undo does not touch it.
 
@@ -136,6 +143,8 @@ By hand: `cloudflared tunnel --url http://127.0.0.1:8000 --http-host-header loca
 
 **Accounts.** The page finds the Claude and ChatGPT accounts already signed in on this computer and offers **Use**. If nobody is signed in, **Sign in** starts Claude Code's or Codex's own browser sign-in and connects when it is done; no terminal is needed. This app never sees the password, code or token. If Claude Code is missing, **Install and sign in** runs Anthropic's installer first. Before giving this app to other people, check Anthropic's rules: apps may not offer Claude login themselves without approval. Claude Code and Codex are used with your plan only: the app skips an API key in your Claude settings file, and refuses a sign-in that is billed by use (an API key or an Anthropic Console account). To switch, press **Sign in**. For pay-by-use, choose **API key** instead.
 
+**Signing in instead of pasting a key** (`signins.py`): Firecrawl, Tavily and OpenRouter let an app introduce itself, so no app has to be registered by hand. You say yes on their page and are sent back; what they give is kept in memory only, renewed when needed, and ended at Firecrawl and Tavily when you press **Disconnect**. Google, Bing and Brave do not allow this without a registered app, so they keep their key.
+
 API keys are kept in memory only. Skill file for chat bots: [skills/cah/SKILL.md](skills/cah/SKILL.md).
 
 ### Model and effort
@@ -168,7 +177,7 @@ Automated tests (`pytest`) cover the tools over a real MCP connection, path esca
 Run for real: the Codex program (from the desktop app) on a small repository.
 Also run for real: every checking tool in the table except PageSpeed Insights and those that need a live address, a full test with the fixes prepared by Codex, and switching and updating branches, on a small Node shop.
 Claude Code with the checking tools, questions, changes at once and a scheduled check, on a small Node shop; Codex with questions and a new page, on the same shop.
-**Not tested for real:** Google Search Console, Analytics, Bing and PageSpeed Insights with real accounts, checks of a real live site (including Observatory, address check and search position), Firecrawl, Tavily and Brave with a key, updating a checking tool, Gemini CLI, a real API key, the tunnel connector with Claude.ai, and real remote servers.
+**Not tested for real:** Google Search Console, Analytics, Bing and PageSpeed Insights with real accounts, checks of a real live site (including Observatory, address check and search position), Firecrawl, Tavily and Brave with a key, signing in at Firecrawl, Tavily and OpenRouter (tried against a stand-in only), updating a checking tool, Gemini CLI, a real API key, the tunnel connector with Claude.ai, and real remote servers.
 
 ## Running on a server later
 

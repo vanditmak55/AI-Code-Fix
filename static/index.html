@@ -210,6 +210,17 @@ dialog p+.res,#pane h3+.res{margin-top:10px}
 .soon{margin-top:16px}.soon h4{margin:0;font-size:14px;font-weight:600}.soon>summary{cursor:pointer;padding:6px 0;font-size:14px}.soon>.issue:first-of-type{margin-top:8px}.s0{border-left:3px solid var(--red);padding-left:12px}.s1{border-left:3px solid var(--amber);padding-left:12px}.found>details.soon{border-top:1px solid var(--line);padding-top:8px}.found .end{margin-top:12px}
 .issue .in>p{max-width:68ch}.issue summary{cursor:pointer;min-height:24px}.tech{margin:8px 0 0;padding-left:18px;max-height:280px;overflow:auto}.tech li{margin-top:7px;overflow-wrap:anywhere}.prog{align-items:flex-start;padding:12px 14px}.prog .grow{min-width:0}.prog .meter{margin:9px 0}.quick{margin-top:2px}
 @media(max-width:560px){.board{gap:6px}.board button{padding:9px 10px}.auto{flex-direction:column;align-items:stretch}.hero{grid-template-columns:minmax(0,1fr)}.hero .big{width:100%}.found .top,.review>.top{flex-direction:column}.found .top>button{width:100%;min-height:46px}.issue .flags button{min-height:42px}}
+.body{padding:20px}
+.sec{background:var(--raise);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:0 0 18px}.sec h3{font-size:15px}.sec>:last-child{margin-bottom:0}
+.sech{display:flex;gap:16px;align-items:center}.sech>div:first-child{flex:1;min-width:0}.sech p{margin-top:2px}
+.sec .res,dialog .res{padding:13px 0;align-items:center}.sec .rows{margin-top:16px}.sec .rows>.res:last-child{padding-bottom:0}.sec .issue{padding:13px 0}.sec .issue:last-child{padding-bottom:0}.sec .sech+.issue{margin-top:14px}
+.sec .check{margin:16px 0 0}.sec .good,.sec .failmsg,.sec .note{margin:14px 0 0}.sec .more{margin-top:14px}.sec .scan{margin-top:16px}
+.fits{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.sec .alert{background:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:14px 0;margin:0}.sec h3+.alert{border-top:0;padding-top:10px}.sec .alert:last-child{padding-bottom:0}
+.views{display:flex;gap:6px}.ib{display:grid;place-items:center;width:38px;min-height:34px;padding:0}.ib svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.views [aria-pressed=true]{background:var(--tint);border-color:color-mix(in srgb,var(--fill) 40%,var(--line));color:var(--accent)}
+dialog h3.sect{margin:24px 0 4px}dialog .check{margin:14px 0 0}.wait{display:flex;flex-direction:column;align-items:flex-end;gap:6px;text-align:right}
+@media(max-width:760px){.body{padding:14px}.sec{padding:16px}.sec .sech{flex-wrap:wrap}.ib{min-height:40px;width:42px}}
 </style>
 </head>
 <body>
@@ -250,7 +261,10 @@ dialog p+.res,#pane h3+.res{margin-top:10px}
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/\x1b\[[0-9;]*m/g, '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-const when = t => new Date(t * 1000).toLocaleString([], {dateStyle:'medium', timeStyle:'short'});
+const when = t => { // in the words people use
+  const d = new Date(t * 1000), n = new Date(), day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), gap = Math.round((day(n) - day(d)) / 864e5), at = d.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+  return `${gap === 0 ? 'today' : gap === 1 ? 'yesterday' : gap === -1 ? 'tomorrow' : d.toLocaleDateString([], {day:'numeric', month:'short', ...(d.getFullYear() === n.getFullYear() ? {} : {year:'numeric'})})}, ${at}`;
+};
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : '';
 const firstLine = s => String(s || '').split(/(?<=[.!?])\s/)[0];
 const store = {get:k => { try { return localStorage.getItem(k); } catch { return null; } }, set:(k, v) => { try { localStorage.setItem(k, v); } catch {} }};
@@ -344,11 +358,12 @@ function side() {
   <button class="item" data-act="theme">Switch light or dark</button>`;
 }
 const paneIs = v => $('#app').classList.contains('pane') && S.view === v;
+const ICON = {file:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11.5 2.5H5.8c-.7 0-1.3.6-1.3 1.3v12.4c0 .7.6 1.3 1.3 1.3h8.4c.7 0 1.3-.6 1.3-1.3V6.5zM11.5 2.5v4h4"/></svg>', list:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 5h9M8 10h9M8 15h9"/><path d="M3.5 5h.01M3.5 10h.01M3.5 15h.01" stroke-width="2.6"/></svg>'};
 function head() {
   flow();
   const p = P();
   $('#head').innerHTML = `<button class="menu" data-act="menu">Menu</button><h1 class="cut">${esc(p ? p.name : 'Code Analyzer and Helper')}</h1>${p && p.status === 'ready' ? `<button class="branch" data-act="branches" title="The version of the project you work on"><span class="sr">Version: </span><span class="cut">${esc(p.branch || 'One version')}</span><i class="down" aria-hidden="true"></i></button>` : ''}<span class="grow"></span>
-  ${p && p.alerts ? `<button class="alerts" data-act="tab" data-id="health">${p.alerts}<span class="wd"> ${p.alerts === 1 ? 'alert' : 'alerts'}</span></button>` : ''}${p && p.status === 'ready' ? `<button data-act="preview" aria-pressed="${paneIs('preview')}">Preview</button><button data-act="toggle" aria-pressed="${paneIs('details')}">Details</button>` : ''}`;
+  ${p && p.alerts ? `<button class="alerts" data-act="tab" data-id="health">${p.alerts}<span class="wd"> ${p.alerts === 1 ? 'alert' : 'alerts'}</span></button>` : ''}${p && p.status === 'ready' ? `<div class="views"><button data-act="preview" aria-pressed="${paneIs('preview')}">Preview</button><button class="ib" data-act="files" aria-pressed="${paneIs('files')}" aria-label="Files" title="Files">${ICON.file}</button><button class="ib" data-act="toggle" aria-pressed="${paneIs('details')}" aria-label="Tests, results, fixes and deploy" title="Tests, results, fixes and deploy">${ICON.list}</button></div>` : ''}`;
 }
 const inline = t => esc(t).split(/(`[^`]+`)/).map(x => /^`[^`]+`$/.test(x) ? `<code>${x.slice(1, -1)}</code>` : x).join('').replace(/\*\*(?=\S)((?:<code>[^]*?<\/code>|(?!<\/?code>)[^])+?)\*\*/g, '<b>$1</b>');
 function md(src) {
@@ -496,6 +511,15 @@ const PROMPTS = {
     ['Explain my project', 'Explain in plain words what this project does, what its main parts are and what I should know as its owner. Do not propose any changes.']]
 };
 const TESTS = {security:['Safety', 'Can strangers get in, or see what they should not?'], seo:['Found on Google', 'Do search engines understand what you offer?'], crawlers:['Search and AI access', 'May Google and assistants like ChatGPT read your pages?'], speed:['Speed', 'How long do visitors wait?'], accessibility:['Easy for everyone', 'Can people with poor sight or other limits use it?'], bugs:['Works properly', 'Do all pages, links and functions work?'], design:['Look and layout', 'Does it fit on a computer and on a phone?']};
+const API_ASKS = {speed:'How fast does it answer?', bugs:'Does every address give a proper answer?'};
+const fitAreas = () => ((S.care || {}).fit || {}).areas || Object.keys(AREAS), onlyCode = () => { const f = (S.care || {}).fit; return !!f && !f.all && ['api', 'code'].includes(f.kind); };
+const fitTests = () => fitAreas().map(k => [k, [TESTS[k][0], onlyCode() && API_ASKS[k] || TESTS[k][1]]]);
+const fresh = k => !!((S.care || {}).fresh || {})[k], allFresh = () => !!(S.care || {}).scan && fitAreas().every(fresh); // nothing has changed since, so testing again would find the same
+function kindLine() { // why some tests are not shown
+  const f = (S.care || {}).fit || {}; if (!['api', 'code'].includes(f.kind)) return '';
+  const what = f.kind === 'api' ? 'This is an API, which other programs use' : 'This project has no pages';
+  return `<p class="small mute fits">${f.all ? `${what}. All tests are shown anyway.` : `${what}, so tests for pages are hidden.`} <button class="link" data-act="alltests" data-id="${f.all ? '' : 1}">${f.all ? 'Show only what fits' : 'Show all tests'}</button></p>`;
+}
 const readScan = t => { try { return JSON.parse(t); } catch { return null; } };
 const mine = () => readJSON('acf_prompts', []);
 const HOW = {ask:'Ask me first', instant:'Just do it', report:'Only tell me'};
@@ -505,7 +529,7 @@ const openIn = k => new Set(((S.care || {}).open || []).filter(i => i.area === k
 const grade = v => v < 50 ? 'bad' : v < 75 ? 'mid' : 'fine', verdict = v => v < 50 ? 'Needs work' : v < 75 ? 'Could be better' : v < 95 ? 'Good' : 'Very good';
 function testTiles() {
   const s = (S.care || {}).scan, off = busy(P()) || scanning();
-  return `<div class="tiles">${Object.entries(TESTS).map(([k, [n, what]]) => { const v = s && s.scores[k], c = openIn(k); return `<button class="tile" data-act="scan" data-id="${k}" ${off ? 'disabled' : ''}><span class="atag">${mark(k)}${n}</span>${v == null ? '' : `<span class="score ${grade(v)}">${verdict(v)}</span>`}<span class="small mute">${v == null ? what : `${v} of 100${c ? ', ' + things(c) + ' to fix' : ''}`}</span></button>`; }).join('')}</div>`;
+  return `<div class="tiles">${fitTests().map(([k, [n, what]]) => { const v = s && s.scores[k], c = openIn(k), done = v != null && fresh(k); return `<button class="tile" data-act="${done ? 'tab' : 'scan'}" data-id="${done ? 'health' : k}" ${off && !done ? 'disabled' : ''}><span class="atag">${mark(k)}${n}</span>${v == null ? '' : `<span class="score ${grade(v)}">${verdict(v)}</span>`}<span class="small mute">${v == null ? what : `${v} of 100${c ? ', ' + things(c) + ' to fix' : ''}`}</span></button>`; }).join('')}</div>`;
 }
 const autoKinds = () => { const s = (S.care || {}).schedule; return s ? ['security', 'seo'].filter(k => s[k].every !== 'off') : []; }, autoOn = () => autoKinds().length > 0;
 function autoText() { // in words, when the app tests by itself
@@ -515,21 +539,22 @@ function autoText() { // in words, when the app tests by itself
 }
 function hero() { // one button for everything
   const s = (S.care || {}).scan, off = busy(P()) || scanning(), ai = aiReady();
-  return `<div class="hero"><div><h3>${s ? 'Test your project again' : 'Find out how your project is doing'}</h3><p class="mute">One click tests everything: safety, Google, speed, and whether it all works. It usually takes a few minutes.</p></div><button type="button" class="primary big" data-act="scan" data-id="all" ${off ? 'disabled' : ''}>Test my project</button>
-  <div class="auto"><div><b>${autoOn() ? 'Automatic tests are on' : 'Or let it run by itself'}</b><p class="small mute">${autoOn() ? autoText() : 'Every day, week or month. You are told what is new, and nothing changes without your yes.'}</p></div><button type="button" data-act="schedule">${autoOn() ? 'Change' : 'Test automatically'}</button></div>
+  return `<div class="hero"><div><h3>${allFresh() ? 'Your project is tested' : s ? 'Test your project again' : 'Find out how your project is doing'}</h3><p class="mute">${allFresh() ? `Nothing has changed since ${when(s.created)}.` : `One click tests ${onlyCode() ? 'safety, speed and whether it all works' : 'safety, Google, speed and whether it all works'}.`}</p></div>${allFresh() ? '<button type="button" data-act="tab" data-id="health">See the results</button>' : `<button type="button" class="primary big" data-act="scan" data-id="all" ${off ? 'disabled' : ''}>Test my project</button>`}
+  <div class="auto"><div><b>${autoOn() ? 'Automatic tests are on' : 'Or let it run by itself'}</b><p class="small mute">${autoOn() ? autoText() : 'You are told what is new. Nothing changes without your yes.'}</p></div><button type="button" data-act="schedule">${autoOn() ? 'Change' : 'Test automatically'}</button></div>
   ${s ? '' : `<ol class="how"><li><b>Testing</b> only looks. It changes nothing.</li><li><b>You get a list</b> in simple words, the most important first.</li><li>${ai && FLAGS.auto && how() !== 'report' ? '<b>The AI prepares the fixes.</b> You say yes or no to each one.' : '<b>One click</b> lets the AI fix what you choose.'}</li></ol>`}</div>`;
 }
+const fitsAsk = t => !onlyCode() || !/Google|AI answers|phones|page|section|contact|texts|words|the look/i.test(t);
 function trayHTML() {
   const card = (g, i, t, x, own) => `<div class="prompt"><button data-act="${/\[[^\]]+\]/.test(x) || own ? 'prompt' : 'ask'}" data-id="${g}:${i}"><span>${esc(t)}</span></button>${own ? `<button class="plain rm" data-act="rmprompt" data-id="${i}" aria-label="Remove saved message ${esc(t)}">Remove</button>` : ''}</div>`;
   const own = mine(), ideas = (S.care || {}).ideas || [], off = busy(P()) || scanning();
-  const G = Object.entries(PROMPTS), group = ([h, l], g) => `<h3>${h}</h3><div class="prompts">${l.map(([t, x], i) => card(g, i, t, x)).join('')}</div>`, tested = !!(S.care || {}).scan;
+  const G = Object.entries(PROMPTS), group = ([h, l], g) => l.some(([t]) => fitsAsk(t)) ? `<h3>${h}</h3><div class="prompts">${l.map(([t, x], i) => fitsAsk(t) ? card(g, i, t, x) : '').join('')}</div>` : '', tested = !!(S.care || {}).scan;
   return `${hero()}${tested ? `<h3>How it is doing</h3>${testTiles()}` : `<details class="more" data-k="one"><summary>Test only one thing</summary>${testTiles()}</details>`}
   ${ideas.length ? `<h3>Ideas for this project</h3><div class="prompts">${ideas.slice(0, 4).map((x, i) => card('idea', i, x.title, x.prompt)).join('')}</div>` : ''}
   <details class="more" data-k="asks"><summary>More things you can ask for</summary>${ideas.length > 4 ? `<h3>More ideas for this project</h3><div class="prompts">${ideas.slice(4).map((x, i) => card('idea', i + 4, x.title, x.prompt)).join('')}</div>` : ''}${G.map((x, g) => group(x, g)).join('')}<p class="small mute" style="margin-top:12px">A click starts right away. The ones that end in \u2026 go into the message box first, so you can fill them in. <button type="button" class="link" data-act="saveprompt">Save the message I typed</button></p></details>
   ${own.length ? `<h3>Your saved messages</h3><div class="prompts">${own.map((x, i) => card('own', i, x, x, true)).join('')}</div>` : ''}
   <details class="more" data-k="opt"><summary>Settings and a closer look</summary>
   <h3>When the AI wants to change something</h3><div class="flags">${Object.entries(HOW).map(([k, v]) => `<label class="flag"><input type="radio" name="how" value="${k}" ${how() === k ? 'checked' : ''}>${v}</label>`).join('')}</div><p class="small mute" style="margin:6px 0 0">${HOWTEXT[how()]}</p>
-  <h3>A closer look</h3><p class="small mute" style="margin-bottom:10px">The AI goes through your whole project by itself, looks things up online and writes a report. It takes longer and uses more of your AI plan.</p><div class="flags">${Object.entries(AREAS).map(([k, v]) => `<label class="flag"><input type="checkbox" data-area="${k}" ${FLAGS.areas.includes(k) ? 'checked' : ''}>${mark(k)}${v}</label>`).join('')}</div><div class="flags" style="margin-top:8px"><label class="flag"><input type="checkbox" data-flag="important_only" ${FLAGS.important_only ? 'checked' : ''}>Only what is important</label></div>
+  <h3>A closer look</h3><p class="small mute" style="margin-bottom:10px">The AI goes through your whole project by itself, looks things up online and writes a report. It takes longer and uses more of your AI plan.</p><div class="flags">${fitAreas().map(k => [k, AREAS[k]]).map(([k, v]) => `<label class="flag"><input type="checkbox" data-area="${k}" ${FLAGS.areas.includes(k) ? 'checked' : ''}>${mark(k)}${v}</label>`).join('')}</div><div class="flags" style="margin-top:8px"><label class="flag"><input type="checkbox" data-flag="important_only" ${FLAGS.important_only ? 'checked' : ''}>Only what is important</label></div>
   <div class="go"><label class="field"><span>Only this part (a folder)</span><input data-flag="folder" value="${esc(FLAGS.folder)}" placeholder="Whole project" autocomplete="off"></label><button type="button" data-act="check" ${FLAGS.areas.length && !off ? '' : 'disabled'}>Take a closer look</button></div></details>`;
 }
 function tray() { const t = $('#tray'), on = S.tray && !$('#thread .tray'); t.hidden = !on; $('#fullcheck').setAttribute('aria-expanded', !!on); t.innerHTML = on ? trayHTML() : ''; }
@@ -700,14 +725,15 @@ const ask2 = (key, text, yes, act, id = '') => S.confirm === key ? `<p style="ma
 const after = s => whole(S.fixes).filter(f => f.status === 'approved' && f.decided > s.created).length;
 function testsTab(p) {
   const c = S.care; if (!c) return '<p class="mute">Loading</p>';
-  const s = c.scan, off = busy(p) || scanning(), some = c.tools.filter(t => t.on && t.fits && t.for);
-  return `${S.note ? `<div class="note">${esc(S.note)}</div>` : ''}<div class="top"><div><h3>Test my project</h3><p class="small mute">${s ? 'Last tested ' + when(s.created) + (after(s) ? `. ${after(s) === 1 ? 'One fix was' : after(s) + ' fixes were'} made since. Test again to see what got better.` : '') : 'One click tests everything. It only looks and changes nothing.'}</p></div><button class="primary" data-act="scan" data-id="all" ${off ? 'disabled' : ''}>Test my project</button></div>
-  ${scanning() ? `<div style="margin-top:12px">${testing()}</div>` : ''}
-  <div class="tests">${Object.entries(TESTS).map(([k, [n, what]]) => { const v = s && s.scores[k], i = openIn(k); return `<div class="res">${mark(k)}<span class="grow"><b>${n}</b><br><span class="small mute">${what}</span></span><span class="right">${v == null ? '<span class="small mute">Not tested</span>' : `<b class="score ${grade(v)}">${verdict(v)}</b><br><span class="small mute">${v} of 100${i ? ', ' + i + ' to fix' : ''}</span>`}</span><button data-act="scan" data-id="${k}" aria-label="Test ${n}" ${off ? 'disabled' : ''}>Test</button></div>`; }).join('')}</div>
-  <label class="check"><input type="checkbox" data-flag="auto" ${FLAGS.auto ? 'checked' : ''}><span>Prepare fixes right after a test<br><span class="small mute">The AI starts by itself and uses your AI plan. ${how() === 'instant' ? 'Fixes are made at once, as you chose.' : 'You say yes or no to each fix.'}</span></span></label>
-  ${s && !s.target ? '<div class="note">Your pages could not be opened, so only the code was tested. Open the preview once, then test again.</div>' : ''}
-  <p class="small mute">${some.length ? '' : ''}<button class="link" data-act="tools">See what does the testing</button></p>
-  <div class="res"><span class="grow"><b>A closer look</b><br><span class="small mute">The AI goes through your whole project by itself and writes a report. It takes longer.</span></span><button data-act="check" ${off || !aiReady() ? 'disabled' : ''}>Start</button></div>` + changesTab(p);
+  const s = c.scan, off = busy(p) || scanning(), done = allFresh(), n = s ? after(s) : 0, look = c.look || {};
+  return `${S.note ? `<div class="note" style="margin-top:0">${esc(S.note)}</div>` : ''}
+  <section class="sec"><div class="sech"><div><h3>${s ? 'Tested ' + when(s.created) : 'Not tested yet'}</h3><p class="small mute">${!s ? 'Testing only looks. It changes nothing.' : done ? 'Nothing has changed since.' : n ? `${fixes(n)} made since.` : 'Test again to see how it is now.'}</p></div>${done ? '<span class="badge approved">Up to date</span>' : `<button class="primary" data-act="scan" data-id="all" ${off ? 'disabled' : ''}>Test my project</button>`}</div>
+  ${scanning() ? testing() : ''}
+  <div class="rows">${fitTests().map(([k, [name, what]]) => { const v = s && s.scores[k], i = openIn(k); return `<div class="res">${mark(k)}<span class="grow"><b>${name}</b><br><span class="small mute">${v == null ? what : i ? things(i) + ' to fix' : v < 75 ? `${v} of 100` : 'Nothing to fix'}</span></span>${v == null ? '' : `<b class="score ${grade(v)}">${verdict(v)}</b>`}${v != null && fresh(k) ? '' : `<button data-act="scan" data-id="${k}" aria-label="Test ${name}" ${off ? 'disabled' : ''}>Test</button>`}</div>`; }).join('')}</div>${kindLine()}</section>
+  ${s && !s.target && (c.fit || {}).kind !== 'code' ? '<div class="note" style="margin:0 0 18px">Your project could not be started, so only its code was tested. Open the preview once, then test again.</div>' : ''}
+  ${changesPart(p)}
+  <section class="sec"><div class="sech"><div><h3>A closer look</h3><p class="small mute">${look.fresh ? `Done ${when(look.at)}. Nothing has changed since.` : 'The AI reads your whole project. This takes longer.'}</p></div>${look.fresh ? '<button data-act="tab" data-id="health">Results</button>' : `<button data-act="check" ${off || !aiReady() ? 'disabled' : ''}>Start</button>`}</div></section>
+  <button data-act="tools">Testing tools</button>`;
 }
 /* ---------- files as a tree */
 function tree() {
@@ -723,82 +749,68 @@ function tree() {
     return `<li><button class="node dir" data-act="dir" data-id="${esc(path)}" aria-expanded="${on}"><i class="down" aria-hidden="true"></i><span class="cut">${esc(name)}</span>${!on && has(path) ? '<span class="small mute">changed</span>' : ''}</button>${on ? draw(x, path + '/') : ''}</li>`; }).join('')}${t.f.sort((a, b) => abc(a[0], b[0])).map(([n, p]) => left-- > 0 ? `<li><button class="node" data-act="file" data-id="${esc(p)}"><span class="cut">${esc(n)}</span>${touched.has(p) ? '<span class="badge approved">Changed</span>' : ''}</button></li>` : '').join('')}</ul>`;
   const h = draw(root, ''); return h + (left < 0 ? '<p class="small mute">Not every file is shown. Type part of a name to find it.</p>' : '');
 }
-function changesTab(p) {
-    const t = S.test, on = S.testing === p.id, n = p.fixes.pending || 0;
-    let h = `<h3 class="sect">Check it still works</h3><p class="mute">After you said yes to fixes: makes sure that they broke nothing. Do this before you put them live.</p><label class="check"><input type="checkbox" id="runcode" ${store.get('acf_run_code') === '1' ? 'checked' : ''}><span>Check more thoroughly<br><span class="small mute">Also starts the project on this computer and runs the tests its makers wrote.</span></span></label>
-      ${n ? `<div class="note">${fixes(n)} not decided yet. Decide first, or you will need to check again.</div>` : ''}<div class="row"><button data-act="test" ${on ? 'disabled' : ''}>${on ? 'Checking' : t ? 'Check again' : 'Check it still works'}</button></div>`;
-    if (!t) return h;
-    h += `<div class="${t.ok ? 'good' : 'failmsg'}">${t.ok ? 'Everything still works.' : 'Something does not work.'} ${esc(t.summary)}</div>${t.stale ? '<div class="note">You changed something after this. Check again.</div>' : ''}<p class="small mute" style="margin-bottom:10px">${when(t.at)}</p>`;
-    const res = (word, cls, text) => `<div class="res"><span class="grow">${text}</span><span class="badge ${cls}">${word}</span></div>`;
-    const x = t.syntax || {checked:{}, failed:[], skipped:{}};
-    h += res(x.failed.length ? 'Failed' : 'Passed', x.failed.length ? 'rejected' : 'approved', plural(Object.values(x.checked).reduce((a, b) => a + b, 0), 'file') + ' read for mistakes');
-    h += x.failed.map(f => `<div class="failmsg"><span class="mono">${esc(f.file)}</span>${f.changed_by_fix ? ' (changed by an approved fix)' : ''}<br>${esc(f.error)}</div>`).join('') + Object.values(x.skipped || {}).map(v => `<div class="note">${esc(v)}</div>`).join('');
-    h += (t.tests || []).map(q => res(cap(esc(q.status)), q.status === 'failed' ? 'rejected' : q.status === 'passed' ? 'approved' : '', esc(q.name)) + (q.status !== 'passed' && q.output ? `<details class="more" data-k="t${esc(q.name)}"><summary class="small">Output</summary><div class="out">${esc(q.output)}</div></details>` : '')).join('');
-    const s = t.site;
-    if (s && s.skipped) h += res('Skipped', '', 'Pages not opened. Open the preview, so that they are checked too.');
-    if (s && s.pages) { const nb = (s.newly_broken || []).length; h += res(nb ? 'Failed' : 'Passed', nb ? 'rejected' : 'approved', `${plural(s.pages.length, 'page')} opened${s.preview ? ' in the preview' : ''}, ${nb || 'none'} broken`) + `<details class="more" data-k="pages"><summary class="small">Pages</summary><table class="pages"><tr><th>Page</th><th>Status</th><th>Before</th><th>Problem</th></tr>${s.pages.map(g => `<tr><td>${esc(g.path)}</td><td>${esc(g.status)}</td><td>${g.before == null ? 'Unknown' : g.before === 'ok' ? 'Fine' : 'Already broken'}</td><td>${esc(g.problem || 'None')}</td></tr>`).join('')}</table></details>`; }
-    return h;
-  }
-const TABNAME = {tests:'Tests', health:'Results', fixes:'Fixes', report:'Report', files:'Files', upkeep:'Automatic', deploy:'Go live'};
+function changesPart(p) { // only when something was changed, or was checked before
+  const t = S.test, on = S.testing === p.id, n = p.fixes.pending || 0; if (!t && !on && !p.fixes.approved) return '';
+  const deep = store.get('acf_run_code') === '1', done = t && S.care.test_fresh && (t.run_code || !deep);
+  let h = `<section class="sec"><div class="sech"><div><h3>Check it still works</h3><p class="small mute">${!t ? 'After fixes, before you put them live.' : t.stale ? 'You changed something since the last check.' : `Checked ${when(t.at)}`}</p></div>${done && !on ? `<span class="badge ${t.ok ? 'approved' : 'rejected'}">${t.ok ? 'Works' : 'Broken'}</span>` : `<button class="${t && t.stale ? 'primary' : ''}" data-act="test" ${on ? 'disabled' : ''}>${on ? 'Checking' : 'Check it still works'}</button>`}</div>`;
+  if (n && !done) h += `<div class="note">Decide first about the ${fixes(n)} that ${n === 1 ? 'waits' : 'wait'} for you.</div>`;
+  if (!t || !t.run_code || !done) h += `<label class="check"><input type="checkbox" id="runcode" ${deep ? 'checked' : ''}><span>Check more thoroughly<br><span class="small mute">Also runs the tests its makers wrote.</span></span></label>`;
+  if (!t) return h + '</section>';
+  const res = (word, cls, text) => `<div class="res"><span class="grow">${text}</span><span class="badge ${cls}">${word}</span></div>`, x = t.syntax || {checked:{}, failed:[], skipped:{}};
+  let d = res(x.failed.length ? 'Failed' : 'Passed', x.failed.length ? 'rejected' : 'approved', plural(Object.values(x.checked).reduce((a, b) => a + b, 0), 'file') + ' read for mistakes');
+  d += Object.values(x.skipped || {}).map(v => `<div class="note">${esc(v)}</div>`).join('');
+  d += (t.tests || []).map(q => res(cap(esc(q.status)), q.status === 'failed' ? 'rejected' : q.status === 'passed' ? 'approved' : '', esc(q.name)) + (q.status !== 'passed' && q.output ? `<details class="more" data-k="t${esc(q.name)}"><summary class="small">Output</summary><div class="out">${esc(q.output)}</div></details>` : '')).join('');
+  const s = t.site, word = s && s.word === 'address' ? 'address' : 'page', many = k => `${k} ${k === 1 ? word : word === 'address' ? 'addresses' : 'pages'}`;
+  if (s && s.skipped) d += res('Skipped', '', 'Your project was not running. Open the preview, so that it is tried too.');
+  if (s && s.pages) { const nb = (s.newly_broken || []).length; d += res(nb ? 'Failed' : 'Passed', nb ? 'rejected' : 'approved', `${many(s.pages.length)} opened, ${nb || 'none'} broken`) + `<details class="more" data-k="pages"><summary class="small">Show ${word === 'address' ? 'addresses' : 'pages'}</summary><table class="pages"><tr><th>Address</th><th>Status</th><th>Before</th><th>Problem</th></tr>${s.pages.map(g => `<tr><td>${esc(g.path)}</td><td>${esc(g.status)}</td><td>${g.before == null ? 'Unknown' : g.before === 'ok' ? 'Fine' : 'Already broken'}</td><td>${esc(g.problem || 'None')}</td></tr>`).join('')}</table></details>`; }
+  if (!t.ok && !t.stale) h += '<div class="failmsg">Something does not work. The list below shows what.</div>' + x.failed.map(f => `<div class="failmsg"><span class="mono">${esc(f.file)}</span>${f.changed_by_fix ? ' (changed by an approved fix)' : ''}<br>${esc(f.error)}</div>`).join('');
+  return h + (t.ok || t.stale ? `<details class="more" data-k="was"><summary class="small">What was checked</summary>${d}</details>` : `<div class="rows">${d}</div>`) + '</section>';
+}
+function closer() { // what the AI found when it went through the whole project
+  const r = S.report; if (!r) return '';
+  return `<section class="sec"><h3>What a closer look found</h3><p class="small mute">${cap(when(r.created))}</p><p style="margin-top:10px">${esc(r.summary)}</p>${r.issues.length ? `<details class="more" data-k="closer"><summary><b>${things(r.issues.length)} found</b></summary>${['high', 'medium', 'low'].flatMap(s => r.issues.filter(i => i.severity === s)).map(i => {
+    const fx = i.fix_id && S.fixes.find(f => f.id === i.fix_id);
+    return `<details class="issue" data-k="i${esc(i.title)}"><summary>${mark(i.area)}<span class="grow">${esc(i.title)}</span>${sevBadge(i.severity)}</summary><div class="in"><p>${esc(i.problem)}</p>${fx ? `<button data-act="show" data-id="${fx.id}">See the fix</button> ${badge(fx)}` : i.needs_owner ? '<p class="mute">This needs your decision. Tell the AI in the chat what you want.</p>' : ''}<details class="more" data-k="r${esc(i.title)}"><summary class="small">For a developer</summary><p class="small">${i.file ? `<button class="link mono" data-act="file" data-id="${esc(i.file)}">${esc(i.file)}${i.line ? ':' + i.line : ''}</button><br>` : ''}${esc(i.suggestion)}</p></details></div></details>`; }).join('')}</details>` : ''}${r.not_checked ? `<details class="more" data-k="not"><summary class="small">What could not be checked</summary><p class="small mute">${esc(r.not_checked)}</p></details>` : ''}</section>`;
+}
+function filesView() {
+  if (!S.files) return '<p class="mute">No files to show.</p>';
+  if (S.file) return `<button data-act="nofile">Back to all files</button><div class="viewer"><h3 class="mono">${esc(S.file)}</h3>${S.fileErr ? `<p style="padding:10px 12px">${esc(S.fileErr)}</p>` : rows(S.fileText.replace(/\r?\n$/, '').split(/\r?\n/).map((t, i) => ['', i + 1, '', t]))}</div>`;
+  return `<label class="field" style="margin:0 0 14px"><span>Find in ${plural(S.files.total, 'file')}</span><input id="fq" type="search" value="${esc(S.q)}" autocomplete="off"></label><div id="flist" class="ftree">${tree()}</div><p class="small mute" style="margin-top:14px">The app\u2019s own copy, with your fixes. Files with passwords are left out.</p>`;
+}
+const TABNAME = {tests:'Tests', health:'Results', fixes:'Fixes', deploy:'Deploy'};
 const TABS = {
   tests:testsTab,
   health(p) {
     const c = S.care; if (!c) return '<p class="mute">Loading</p>';
-    const s = c.scan, on = c.scanning, b = busy(p), ai = aiReady() && !b;
+    const s = c.scan, on = scanning(), ai = aiReady() && !busy(p);
     const card = a => `<div class="alert"><div class="top"><b>${esc(a.title)}</b>${a.kind === 'security' || a.kind === 'check' ? sevBadge(a.severity) : ''}</div><p>${esc(a.text)}</p><p class="small mute">${new Date(a.at * 1000).toLocaleDateString([], {dateStyle:'medium'})}${a.link ? ` · <a href="${esc(a.link)}" target="_blank" rel="noopener noreferrer">Read more</a>` : ''}</p>
-      <div class="flags">${a.act ? `<button data-act="alerttool" data-id="${a.id}">${a.act.version ? 'Update' : 'Switch'}</button>` : a.ask ? `<button class="${a.kind === 'security' ? 'primary' : ''}" data-act="alertai" data-id="${a.id}" ${ai ? '' : 'disabled'}>${a.kind === 'security' ? 'Fix this for me' : 'What does this mean for me?'}</button>` : ''}<button data-act="alertclose" data-id="${a.id}">Dismiss</button></div></div>`;
-    const now = c.alerts.filter(urgent), later = c.alerts.filter(a => !urgent(a));
-    let h = now.length ? `<h3>Needs attention</h3>${now.map(card).join('')}` : '';
-    h += `<h3 class="${h ? 'sect' : ''}">How your project is doing</h3>`;
-    if (s) h += `<div class="scores">${Object.keys(AREAS).filter(k => k in s.scores).map(k => { const v = s.scores[k], d = s.before && k in s.before ? v - s.before[k] : 0; return `${tag(k)}<span class="meter"><i class="${v < 50 ? 'full' : v < 75 ? 'warn' : ''}" style="width:${v}%"></i></span><span class="mute">${verdict(v)}, ${v}${d ? ` (${d > 0 ? '+' : '−'}${Math.abs(d)})` : ''}</span>`; }).join('')}</div><p class="small mute">A rough guide, out of 100. Tested ${when(s.created)}. ${!s.target ? 'Only the code was tested.' : s.target.live ? 'The pages were opened at ' + esc(s.target.address) + '.' : 'The pages were opened in the preview, which is often slower than the live site.'}</p>`;
-    else h += '<p class="mute">Nothing has been tested yet.</p>';
-    if (s && !s.target) h += '<div class="note">Your pages could not be opened. Open the preview once, then test again, so that Google, speed and layout are tested too.</div>';
-    h += on ? `<p class="working" style="margin:12px 0">${esc(on)}</p>${b ? '' : '<button data-act="stopscan">Stop</button>'}` : `<div class="flags" style="margin-top:12px"><button data-act="scan" data-id="all" ${b ? 'disabled' : ''}>Test my project${s ? ' again' : ''}</button></div>`;
-    const off = s ? Object.entries(s.tools).filter(([k, v]) => !v.ok && (c.tools.find(t => t.id === k) || {}).fits !== false) : [];
-    if (off.length) h += `<details class="more" data-k="off"><summary class="small">For a developer: ${plural(off.length, 'test')} did not run</summary>${off.map(([k, v]) => `<p class="small mute">${esc((c.tools.find(t => t.id === k) || {}).label || k)}: ${esc(v.note)}</p>`).join('')}</details>`;
-    if (s && s.gone && s.gone.length) h += `<details class="more" data-k="gone"><summary class="small">${things(s.gone.length)} solved since the test before</summary>${s.gone.map(t => `<p class="small mute">${esc(t)}</p>`).join('')}</details>`;
-    if (s) for (const [k, name] of Object.entries(AREAS)) {
+      <div class="flags">${a.act ? `<button data-act="alerttool" data-id="${a.id}">${a.act.version ? 'Update' : 'Switch'}</button>` : a.ask ? `<button data-act="alertai" data-id="${a.id}" ${ai ? '' : 'disabled'}>${a.kind === 'security' ? 'Fix this for me' : 'What does this mean for me?'}</button>` : ''}<button data-act="alertclose" data-id="${a.id}">Dismiss</button></div></div>`;
+    const now = worstFirst(c.alerts.filter(urgent)), later = c.alerts.filter(a => !urgent(a)), sec = x => `<section class="sec">${x}</section>`;
+    let h = now.length ? sec(`<h3>Needs attention</h3>${now.slice(0, 2).map(card).join('')}${now.length > 2 ? `<details class="more" data-k="alerts"><summary class="small">Show ${now.length - 2} more</summary>${now.slice(2).map(card).join('')}</details>` : ''}`) : '';
+    if (on) h += sec(testing());
+    if (s) h += sec(`<h3>How your project is doing</h3><div class="scores">${fitAreas().filter(k => k in s.scores).map(k => { const v = s.scores[k], d = s.before && k in s.before ? v - s.before[k] : 0; return `${tag(k)}<span class="meter"><i class="${v < 50 ? 'full' : v < 75 ? 'warn' : ''}" style="width:${v}%"></i></span><span class="mute">${verdict(v)}${d ? `, ${d > 0 ? '+' : '\u2212'}${Math.abs(d)}` : ''}</span>`; }).join('')}</div><p class="small mute">Tested ${when(s.created)}${!s.target ? ', only the code' : s.target.live ? ', at ' + esc(s.target.address) : ''}</p>`);
+    if (s) for (const k of fitAreas()) {
       const l = entries(s.findings.filter(f => f.area === k).map(f => ({...f, id:f.key, text:f.detail, advice:f.fix})), c.words, s.created).sort((a, b) => (a.state === 'open' ? 0 : 1) - (b.state === 'open' ? 0 : 1) || rank(a.sev) - rank(b.sev)); if (!l.length) continue;
       const left = l.filter(e => e.state === 'open').length;
-      h += `<div class="top sect"><h3 class="atag">${mark(k)}${name}</h3>${left ? `<button data-act="solve" data-id="${k}" ${ai ? '' : 'disabled'}>${left === 1 ? 'Fix it for me' : 'Fix these for me'}</button>` : ''}</div>` + l.map(e => issueRow(e, 'f' + k).replace('</span></summary>', '</span></summary>').replace('</summary>', e.state === 'open' ? sevBadge(e.sev) + '</summary>' : '</summary>')).join('');
+      h += sec(`<div class="sech"><div><h3 class="atag">${mark(k)}${AREAS[k]}</h3></div>${left ? `<button data-act="solve" data-id="${k}" ${ai ? '' : 'disabled'}>${left === 1 ? 'Fix it for me' : 'Fix these for me'}</button>` : ''}</div>` + l.map(e => issueRow(e, 'f' + k).replace(mark(e.area), '').replace('</span></summary>', '</span></summary>').replace('</summary>', e.state === 'open' ? sevBadge(e.sev) + '</summary>' : '</summary>')).join(''));
     }
-    if (later.length) h += `<details class="issue sect" data-k="news"><summary><b class="grow">News for this project</b><span class="mute">${later.length}</span></summary><div class="in">${later.map(card).join('')}</div></details>`;
+    h += closer();
+    const api = s && s.about.api, said = {error:'Ends with an error', dead:'No answer', late:'No answer in time', broken:'Damaged answer', busy:'Another service did not respond', lost:'Does not exist'};
+    if (api) h += sec(`<details class="more" style="margin:0" data-k="api"><summary><b>${api.calls.length === 1 ? 'One address' : api.calls.length + ' addresses'} tried</b></summary><table class="pages"><tr><th>Address</th><th>Answer</th><th>Time</th></tr>${api.calls.map(a => `<tr><td class="mono">${esc(a.path)}</td><td>${a.wrong ? said[a.wrong] : a.status < 400 ? 'Fine' : a.status === 401 || a.status === 403 ? 'Asks for a login' : 'Asks for more information'}</td><td>${a.status ? a.ms < 1000 ? a.ms + ' ms' : (a.ms / 1000).toFixed(1) + ' s' : ''}</td></tr>`).join('')}</table>${api.limited ? '<p class="small mute" style="margin-top:10px">Your project limits how often it can be asked, so the test stopped there.</p>' : api.left ? `<p class="small mute" style="margin-top:10px">${api.left} more could not be tried, because they need information only you have.</p>` : ''}</details>`);
+    if (later.length) h += sec(`<details class="more" style="margin:0" data-k="news"><summary><b>News for this project (${later.length})</b></summary>${later.map(card).join('')}</details>`);
     for (const w of Object.values(c.web)) {
       const t = w.totals.now, was = w.totals.before, table = (l, a, f) => l.length ? `<table class="pages"><tr><th>${a}</th>${f.map(x => `<th>${x[0]}</th>`).join('')}</tr>${l.map(r => `<tr><td>${esc(r.name)}</td>${f.map(x => `<td>${r[x[1]] ?? ''}</td>`).join('')}</tr>`).join('')}</table>` : '';
-      h += `<h3 class="sect">Search data: ${esc(w.from)}</h3>${t ? `<p>${t.clicks} clicks, shown ${t.shown} times${t.position ? ', average position ' + t.position : ''} in 28 days. Before that: ${was.clicks} clicks, shown ${was.shown} times.</p>` : ''}${w.totals.ai ? `<p>Shown ${w.totals.ai.shown} times in Google\u2019s AI answers.</p>` : ''}<p class="small mute">${when(w.at)}</p>${table(w.queries, 'Search', [['Clicks', 'clicks'], ['Shown', 'shown'], ['Position', 'position']])}${table(w.links, 'Links from or to', [['Links', 'links']])}${w.visits ? table(w.visits.channels, 'Visitors from', [['Visits', 'sessions'], ['Engaged %', 'engaged']]) : ''}`;
+      h += sec(`<h3>Search data: ${esc(w.from)}</h3>${t ? `<p>${t.clicks} clicks, shown ${t.shown} times${t.position ? ', average position ' + t.position : ''} in 28 days. Before that: ${was.clicks} clicks, shown ${was.shown} times.</p>` : ''}${w.totals.ai ? `<p>Shown ${w.totals.ai.shown} times in Google\u2019s AI answers.</p>` : ''}<p class="small mute">${cap(when(w.at))}</p>${table(w.queries, 'Search', [['Clicks', 'clicks'], ['Shown', 'shown'], ['Position', 'position']])}${table(w.links, 'Links from or to', [['Links', 'links']])}${w.visits ? table(w.visits.channels, 'Visitors from', [['Visits', 'sessions'], ['Engaged %', 'engaged']]) : ''}`);
     }
-    return h;
+    const off = s ? Object.entries(s.tools).filter(([k, v]) => !v.ok && (c.tools.find(t => t.id === k) || {}).fits !== false) : [];
+    if (s && s.gone && s.gone.length) h += `<details class="more" data-k="gone"><summary class="small">${things(s.gone.length)} solved since the test before</summary>${s.gone.map(t => `<p class="small mute">${esc(t)}</p>`).join('')}</details>`;
+    if (off.length) h += `<details class="more" data-k="off"><summary class="small">For a developer: ${plural(off.length, 'test')} did not run</summary>${off.map(([k, v]) => `<p class="small mute">${esc((c.tools.find(t => t.id === k) || {}).label || k)}: ${esc(v.note)}</p>`).join('')}</details>`;
+    return h || '<h3>No results yet</h3><p class="mute">Test your project first.</p>';
   },
   fixes(p) {
     const order = {pending:0, conflict:1, approved:2, rejected:3}, old = S.fixes.filter(f => !info(f).cause).length;
     if (!S.fixes.length) return '<h3>No fixes yet</h3><p class="mute">They appear here and in the chat after a test.</p>';
     return `${old && aiReady() ? `<div class="note needai"><span>${old === 1 ? 'One fix has' : old + ' fixes have'} no simple explanation yet.</span><button data-act="explain" ${busy(p) ? 'disabled' : ''}>Explain</button></div>` : ''}` + byWeight(S.fixes).sort((a, b) => order[a.status] - order[b.status]).map(f => `<article class="fix" id="fix${f.id}"><div class="top">${fixHead(f)}${badge(f)}</div><div class="fxb">${fixBody(f)}</div><div class="acts">${fixActs(f)}</div></article>`).join('');
-  },
-  report() {
-    const r = S.report; if (!r) return '<h3>No report yet</h3><p class="mute">A closer look writes one.</p>';
-    const sev = ['high', 'medium', 'low'];
-    return `<p>${esc(r.summary)}</p><p class="small mute" style="margin-top:6px">${when(r.created)}</p><div class="scores">${Object.entries(r.scores).map(([k, v]) => `${tag(k) || esc(k)}<span class="meter"><i style="width:${Math.max(0, Math.min(10, +v)) * 10}%"></i></span><span class="mute">${esc(v)}/10</span>`).join('')}</div>
-    <h3 style="margin-bottom:8px">${things(r.issues.length)} found</h3>${sev.flatMap(s => r.issues.filter(i => i.severity === s)).map(i => {
-      const fx = i.fix_id && S.fixes.find(f => f.id === i.fix_id);
-      return `<details class="issue" data-k="i${esc(i.title)}"><summary>${mark(i.area)}<span class="grow">${esc(i.title)}</span>${sevBadge(i.severity)}</summary><div class="in"><p>${esc(i.problem)}</p>${fx ? `<button data-act="show" data-id="${fx.id}">See the fix</button> ${badge(fx)}` : i.needs_owner ? '<p class="mute">This one needs your decision, so there is no fix yet. Tell the AI in the chat what you want.</p>' : ''}<details class="more" data-k="r${esc(i.title)}"><summary class="small">For a developer</summary><p class="small">${i.file ? `<button class="link mono" data-act="file" data-id="${esc(i.file)}">${esc(i.file)}${i.line ? ':' + i.line : ''}</button><br>` : ''}${esc(i.suggestion)}</p></details></div></details>`; }).join('')}
-    ${r.not_checked ? `<div class="note">Could not be checked from here: ${esc(r.not_checked)}</div>` : ''}`;
-  },
-  files() {
-    if (!S.files) return '<p class="mute">No files to show.</p>';
-    if (S.file) return `<button data-act="nofile">Back to all files</button><div class="viewer"><h3 class="mono">${esc(S.file)}</h3>${S.fileErr ? `<p style="padding:10px 12px">${esc(S.fileErr)}</p>` : rows(S.fileText.replace(/\r?\n$/, '').split(/\r?\n/).map((t, i) => ['', i + 1, '', t]))}</div>`;
-    return `<label class="field" style="margin:0 0 10px"><span>Find in ${plural(S.files.total, 'file')}</span><input id="fq" type="search" value="${esc(S.q)}" autocomplete="off"></label><div id="flist" class="ftree">${tree()}</div><p class="small mute" style="margin-top:12px">This is the app\u2019s own copy, with the fixes you said yes to. Files with passwords are left out.</p>`;
-  },
-  upkeep() {
-    const c = S.care; if (!c) return '<p class="mute">Loading</p>';
-    const sc = c.schedule, line = (name, val, act, label) => `<div class="res"><span class="grow"><b>${name}</b><br><span class="small mute">${val}</span></span><button data-act="${act}">${label}</button></div>`;
-    const plan = k => sc[k].every === 'off' ? 'off' : `${EVERY[sc[k].every].toLowerCase()}, next ${when(sc.next[k])}`, sv = c.online.services.filter(x => x.key_set).map(x => x.label), use = c.tools.filter(t => t.on && t.fits);
-    return `<h3>What happens by itself</h3><p class="small mute">The app can test your project regularly and tell you what is new. Nothing goes live by itself.</p>
-    ${line('Regular tests', `Safety: ${plan('security')}<br>Google and pages: ${plan('seo')}<br>News: ${sc.news ? 'every day' : 'off'}`, 'schedule', 'Change')}
-    ${line('Internet', !c.online.on ? 'Off' : `The AI looks things up online${sv.length ? ', also through ' + esc(sv.join(', ')) : ''}${c.online.words.length ? `<br>Watched searches: ${esc(c.online.words.join(', '))}` : ''}`, 'online', 'Change')}
-    ${line('Address of your live site', c.site ? esc(c.site) : 'Not set. With it, the real site is tested as visitors see it', 'site', c.site ? 'Change' : 'Set')}
-    ${line('Numbers from Google', [c.keys.google && 'Google', c.keys.bing && 'Bing', c.web.file && 'Imported file'].filter(Boolean).join(', ') || 'Not connected', 'webdata', Object.keys(c.web).length ? 'Change' : 'Connect')}
-    ${line('What does the testing', `${use.length} fit this project: ${use.map(t => esc(t.label)).join(', ')}`, 'tools', 'Change')}
-    ${line('What the AI knows', c.brief ? `Saved ${when(c.brief.at)}` : 'Nothing saved yet', 'brief', 'Open')}`;
   },
   deploy(p) {
     const t = partOf(p), back = t !== p, d = t.deploy, none = !d.protocol, n = p.fixes.pending || 0, on = S.deploying === p.id, ok = passed(p), L = t.last_deploy, D = S.dep && S.dep.pid === p.id && S.dep.part === (back ? 'back' : '') ? S.dep : null, local = d.protocol === 'local';
@@ -893,7 +905,7 @@ function depUndo(D, id) {
 }
 function depLast(p, D, L) {
   const v = L.live, bad = v ? v.broken : [], st = L.state;
-  let h = `<h3 class="sect">Last time it went live</h3><p class="small mute">${when(L.at)}</p>`;
+  let h = `<h3 class="sect">Last time it went live</h3><p class="small mute">${cap(when(L.at))}</p>`;
   const said = (L.ran || []).length ? fold('depran', 'What the server said', L.ran.map(r => `<p style="margin-top:10px">${r.cmd ? `${r.ok ? '' : '<b>Failed:</b> '}<code class="cmd">${esc(r.cmd)}</code>` : `<b>${esc(r.what)}</b>`}</p>${r.out ? `<div class="out">${esc(r.out)}</div>` : ''}`).join('')) : '';
   if (st === 'undone') return h + `<div class="note">Undone ${when(L.undone)}. The live site is as it was before.</div>`;
   h += `<div class="${L.ok ? 'good' : 'failmsg'}">${L.ok ? st === 'same' ? said ? 'The commands ran on the server.' : 'The live site was already up to date.' : `${plural(L.uploaded, 'file')} uploaded${L.removed ? `, ${L.removed} removed` : ''}.` : (L.errors || []).map(esc).join('<br>') || 'Not complete.'}</div>`;
@@ -909,7 +921,7 @@ function depLast(p, D, L) {
 }
 function depHistory(D) {
   const st = {live:'', partial:'Not complete', undone:'Undone', restored:'Put back'}, L = partOf(P()).last_deploy || {}, last = L.id;
-  return `<h3 class="sect">History</h3>${D.undo === 'elsewhere' ? '<p class="small mute">The newest one went to another place. Set Change where it goes back to that place to undo it.</p>' : ''}${D.history.map(r => `<details class="issue" data-k="dep${r.id}"><summary><span class="grow">${when(r.at)}<br><span class="small mute">${[r.new && r.new + ' new', r.changed && r.changed + ' changed', r.removed && r.removed + ' removed'].filter(Boolean).join(', ')}${r.branch ? `, branch ${esc(r.branch)}` : ''}</span></span>${r.broken.length && r.state === 'live' ? '<span class="badge high">Broke a page</span>' : ''}${st[r.state] ? `<span class="badge ${r.state === 'partial' ? 'high' : ''}">${st[r.state]}</span>` : ''}</summary><div class="in"><p class="small mute">To ${esc(r.where || '')}${r.tested ? ', tests passed' : ', not tested'}</p>${names(r.files, r.new + r.changed + r.removed)}</div></details>${r.id !== last || L.state === 'untouched' ? depUndo(D, r.id) : ''}`).join('')}`;
+  return `<h3 class="sect">History</h3>${D.undo === 'elsewhere' ? '<p class="small mute">The newest one went to another place. Set Change where it goes back to that place to undo it.</p>' : ''}${D.history.map(r => `<details class="issue" data-k="dep${r.id}"><summary><span class="grow">${cap(when(r.at))}<br><span class="small mute">${[r.new && r.new + ' new', r.changed && r.changed + ' changed', r.removed && r.removed + ' removed'].filter(Boolean).join(', ')}${r.branch ? `, branch ${esc(r.branch)}` : ''}</span></span>${r.broken.length && r.state === 'live' ? '<span class="badge high">Broke a page</span>' : ''}${st[r.state] ? `<span class="badge ${r.state === 'partial' ? 'high' : ''}">${st[r.state]}</span>` : ''}</summary><div class="in"><p class="small mute">To ${esc(r.where || '')}${r.tested ? ', tests passed' : ', not tested'}</p>${names(r.files, r.new + r.changed + r.removed)}</div></details>${r.id !== last || L.state === 'untouched' ? depUndo(D, r.id) : ''}`).join('')}`;
 }
 let depTimer = 0;
 async function depPoll(quiet) {
@@ -946,15 +958,15 @@ function depDialog() {
 }
 
 function pane(force) {
-  const p = P(), el = $('#pi'), old = el.querySelector('.body'), see = S.view === 'preview', key = S.cur + S.tab + (S.file || '');
+  const p = P(), el = $('#pi'), old = el.querySelector('.body'), see = S.view === 'preview', filed = S.view === 'files', key = S.cur + (filed ? 'files' : S.tab) + (S.file || '');
   if (!p || p.status !== 'ready') { el.innerHTML = ''; $('#pv').hidden = true; $('#app').classList.remove('pane', 'pvw', 'big'); return; }
-  $('#app').classList.toggle('pvw', see); $('#pv').hidden = !see; $('#pane').setAttribute('aria-label', see ? 'Preview' : 'Project details'); if (!see) $('#app').classList.remove('big');
+  $('#app').classList.toggle('pvw', see); $('#pv').hidden = !see; $('#pane').setAttribute('aria-label', see ? 'Preview' : filed ? 'Files' : 'Tests, results, fixes and deploy'); if (!see) $('#app').classList.remove('big');
   if (see) { const big = $('#app').classList.contains('big'), h = `<div class="tabs"><h2>Preview</h2><span class="grow"></span><button class="plain wide" data-act="big" aria-pressed="${big}">${big ? 'Smaller' : 'Larger'}</button><button class="plain" data-act="closepane">Close</button></div>`; if (S.paneHtml !== h || !el.querySelector('h2')) el.innerHTML = S.paneHtml = h; pv(); return; }
   S.paneHtml = '';
   const same = old && old.dataset.k === key;
   if (!force && same && [...old.querySelectorAll('form input,form textarea')].some(i => i.value)) return; // never wipe a login being typed
   const top = same ? old.scrollTop : 0, open = same ? new Set([...old.querySelectorAll('details[open]')].map(d => d.dataset.k)) : new Set();
-  el.innerHTML = `<div class="tabs"><div role="tablist" class="row" style="gap:2px">${Object.keys(TABS).map(t => `<button role="tab" aria-selected="${t === S.tab}" data-act="tab" data-id="${t}">${TABNAME[t]}</button>`).join('')}</div><span class="grow"></span><button class="plain" data-act="closepane">Close</button></div><div class="body" role="tabpanel" data-k="${esc(key)}">${TABS[S.tab](p)}</div>`;
+  el.innerHTML = `<div class="tabs">${filed ? '<h2>Files</h2>' : `<div role="tablist" class="row" style="gap:2px">${Object.keys(TABS).map(t => `<button role="tab" aria-selected="${t === S.tab}" data-act="tab" data-id="${t}">${TABNAME[t]}</button>`).join('')}</div>`}<span class="grow"></span><button class="plain" data-act="closepane">Close</button></div><div class="body" ${filed ? '' : 'role="tabpanel"'} data-k="${esc(key)}">${filed ? filesView() : TABS[S.tab](p)}</div>`;
   el.querySelectorAll('.body details').forEach(d => { if (open.has(d.dataset.k)) d.open = true; });
   el.querySelector('.body').scrollTop = top;
 }
@@ -1011,14 +1023,15 @@ function pvSettings() {
 }
 function redrawTray() { const t = $('#thread .tray'); if (t) t.innerHTML = trayHTML(); tray(); }
 function render(stick) { side(); head(); thread(stick); pane(); composer(); }
-function openPane(t) { if (t === 'preview') S.view = 'preview'; else { S.tab = t; S.view = 'details'; } if (t !== 'tests') S.note = ''; S.confirm = null; $('#app').classList.add('pane'); $('#app').classList.remove('side'); pane(); head(); }
-const EMPTY = {health:() => !(S.care && (S.care.scan || S.care.alerts.some(urgent))) && 'Nothing has been tested yet. Press Test my project.', fixes:() => !S.fixes.length && 'No fixes yet. Press Test my project: the fixes come from what it finds.', report:() => !S.report && 'No report yet. A closer look writes one. You find it at the end of this page.'};
+function openPane(t) { if (t === 'preview' || t === 'files') S.view = t; else { S.tab = TABS[t] ? t : 'tests'; S.view = 'details'; } if (t !== 'tests') S.note = ''; S.confirm = null; $('#app').classList.add('pane'); $('#app').classList.remove('side'); pane(); head(); }
+const EMPTY = {health:() => !S.report && !(S.care && (S.care.scan || S.care.alerts.some(urgent))) && 'Nothing has been tested yet. Press Test my project.', fixes:() => !S.fixes.length && 'No fixes yet. Press Test my project: the fixes come from what it finds.'};
 
 /* ---------- looking after the project */
 const EVERY = {off:'Off', day:'Every day', week:'Every week', month:'Every month, on the 1st'};
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const SEVNAME = {critical:'Urgent', high:'Important', medium:'Worth fixing', low:'Small'};
 const sevBadge = s => `<span class="badge ${s === 'critical' ? 'high' : s}">${SEVNAME[s] || cap(s)}</span>`;
+const worstFirst = l => ['critical', 'high', 'medium', 'low'].flatMap(v => l.filter(a => a.severity === v));
 const urgent = a => a.kind !== 'tool' && a.severity !== 'low';
 async function loadCare() { const id = S.cur, p = P(); if (!p || p.status !== 'ready') { S.care = null; return; } const c = await api('GET', `/api/projects/${id}/care`); if (S.cur === id) S.care = c; }
 async function care(act, body = {}) { const id = S.cur, c = await api('POST', `/api/projects/${id}/care/${act}`, body); if (S.cur === id) { S.care = c; if (P()) P().alerts = c.alerts.filter(urgent).length; pane(); head(); composer(); redrawTray(); } }
@@ -1039,14 +1052,14 @@ setInterval(async () => { // the tools are working, or something changed by itse
   try { await loadCare(); } catch { return; }
   if (S.cur !== p.id || JSON.stringify(S.care) === was) return;
   if (on && !scanning() && !busy(P())) { await afterScan(); return; }
-  if (S.view === 'details' && ['health', 'tests', 'upkeep'].includes(S.tab)) pane(); if (!busy(P())) { head(); thread(near()); composer(); }
+  if (S.view === 'details' && ['health', 'tests'].includes(S.tab)) pane(); if (!busy(P())) { head(); thread(near()); composer(); }
 }, 2000);
 const pick = (l, n, opts, v) => `<label class="field"><span>${l}</span><select name="${n}">${Object.entries(opts).map(([k, t]) => `<option value="${k}" ${String(k) === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
 function schedDialog(two) { // one plan for everything; a plan for each kind only for those who want it
   const s = S.care.schedule, hours = Object.fromEntries([...Array(24).keys()].map(h => [h, new Date(2026, 0, 1, h).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})])), days = Object.fromEntries(DAYS.map((d, i) => [i, d]));
   const then = {alert:'Only tell me', fix:how() === 'instant' ? 'Let the AI fix it, I can undo each change' : 'Let the AI prepare the fixes and ask me'}, on = autoKinds(), of = k => ['every', 'day', 'hour', 'then'].map(x => s[k][x]).join();
   const {off, ...often} = EVERY, plan = (k, v, opts) => `<div class="three">${pick('How often', k + '_every', opts, v.every)}<div data-day="${k}" ${v.every === 'week' ? '' : 'hidden'}>${pick('Day', k + '_day', days, v.day)}</div><div data-on="${k}" ${v.every === 'off' ? 'hidden' : ''}>${pick('Time', k + '_hour', hours, v.hour)}</div></div><div data-on="${k}" ${v.every === 'off' ? 'hidden' : ''}>${pick('When something new is found', k + '_then', then, v.then)}</div>`;
-  const NAME = {security:['Safety', 'Can strangers get in, or see what they should not? Also called security.'], seo:['Google and pages', 'Can people find your site, is it fast, does everything work? Also called SEO.']};
+  const NAME = {security:['Safety', 'Can strangers get in, or see what they should not? Also called security.'], seo:onlyCode() ? ['Works properly and speed', 'Does everything answer, and how fast?'] : ['Google and pages', 'Can people find your site, is it fast, does everything work? Also called SEO.']};
   const news = `<label class="check"><input type="checkbox" name="news" ${s.news ? 'checked' : ''}><span>News<br><span class="small mute">Looks once a day for new dangers that concern your project, and for changes at Google.</span></span></label>`;
   two = two || (on.length === 2 && of('security') !== of('seo'));
   const v = on.length ? s[on[0]] : {...s.security, every:'week'};
@@ -1057,7 +1070,7 @@ function schedDialog(two) { // one plan for everything; a plan for each kind onl
   <p class="err"></p><div class="foot">${on.length ? '<button type="button" class="plain" data-act="schedoff">Turn off</button><span class="grow"></span>' : ''}<button type="button" data-act="dlgclose">Cancel</button><button class="primary">${on.length ? 'Save' : 'Turn on'}</button></div></form>`);
 }
 function siteDialog() {
-  show(`<form data-form="site"><h2>Live address</h2><p class="mute">Where visitors find this project. The app opens some pages there and checks a few addresses that should not be public, so use only a site you run. ${(S.care.tools.find(t => t.id === 'observatory') || {}).on ? 'The address also goes to online services that check sites. Mozilla shows its result publicly; you can switch that off under What does the testing.' : ''}</p>${field('Address', 'site', `value="${esc(S.care.site || S.care.guess)}" placeholder="https://www.example.com" spellcheck="false"`)}${!S.care.site && S.care.guess ? '<p class="small mute">Found in the project\u2019s files. Check that it is right.</p>' : ''}<p class="err"></p><div class="foot"><button type="button" data-act="dlgclose">Cancel</button><button class="primary">Save</button></div></form>`);
+  show(`<form data-form="site"><h2>Live address</h2><p class="mute">Where visitors find this project. The app opens some pages there and checks a few addresses that should not be public, so use only a site you run. ${(S.care.tools.find(t => t.id === 'observatory') || {}).on ? 'The address also goes to online services that check sites. Mozilla shows its result publicly; you can switch that off under Testing tools.' : ''}</p>${field('Address', 'site', `value="${esc(S.care.site || S.care.guess)}" placeholder="https://www.example.com" spellcheck="false"`)}${!S.care.site && S.care.guess ? '<p class="small mute">Found in the project\u2019s files. Check that it is right.</p>' : ''}<p class="err"></p><div class="foot"><button type="button" data-act="dlgclose">Cancel</button><button class="primary">Save</button></div></form>`);
 }
 function webDialog() {
   const c = S.care, drop = k => `<button type="button" data-act="webforget" data-id="${k}">Disconnect</button>`;
@@ -1069,17 +1082,32 @@ function webDialog() {
   <p class="err"></p><div class="foot"><button type="button" data-act="dlgclose">Close</button><button class="primary">Connect</button></div></form>`);
 }
 function toolsDialog() {
-  const row = t => `<div class="res"><label class="check" style="margin:0;flex:1"><input type="checkbox" data-tool="${t.id}" ${t.on ? 'checked' : ''}><span><b>${esc(t.label)}</b> <span class="small mute">${esc([t.version, t.licence, t.size && t.size + ' MB, downloaded once'].filter(Boolean).join(' · ') || 'Part of this app')}</span><br>${esc(t.does)}<br><span class="small mute">${t.sends ? esc(t.sends) : 'Sends nothing out'}${t.live ? '. Needs the live address' : ''}</span></span></label></div>${t.key_set === false && t.on ? `<form data-form="toolkey" data-id="${t.id}" class="row" style="padding:0 0 10px 25px"><input class="grow" name="key" type="password" autocomplete="new-password" aria-label="Google API key" placeholder="Google API key"><button>Save key</button><p class="err"></p></form>` : ''}`;
-  const l = S.care.tools, rest = l.filter(t => !t.fits);
-  show(`<h2>What does the testing</h2><p class="mute">The app picks the test programs that fit your project. You do not need to change anything here. They run on this computer, on a copy of your project.</p><h3 class="sect">Used for this project</h3>${l.filter(t => t.fits).map(row).join('')}${rest.length ? `<details class="more" data-k="rest"><summary>${plural(rest.length, 'other tool')}, for ${esc(rest.map(t => t.for).join(', '))}</summary>${rest.map(row).join('')}</details>` : ''}<p class="err" id="toolerr"></p><div class="foot"><button data-act="dlgclose">Close</button></div>`);
+  const row = t => `<div class="res"><label class="check" style="margin:0;flex:1"><input type="checkbox" data-tool="${t.id}" ${t.on ? 'checked' : ''}><span>${esc(t.does)}<br><span class="small mute">${esc([t.label, t.version].filter(Boolean).join(' '))}${t.sends ? '. ' + esc(t.sends) : ''}${t.live && !S.care.site ? '. Needs the live address' : ''}</span></span></label></div>${t.key_set === false && t.on ? `<form data-form="toolkey" data-id="${t.id}" class="row" style="padding:0 0 10px 25px"><input class="grow" name="key" type="password" autocomplete="new-password" aria-label="Google API key" placeholder="Google API key"><button>Save key</button><p class="err"></p></form>` : ''}`;
+  const l = S.care.tools, use = l.filter(t => t.fits && t.on), rest = l.filter(t => !use.includes(t)), was = document.querySelector('#dlg [data-k=rest]'), open = was && was.open;
+  show(`<h2>Testing tools</h2><p class="mute">${use.length} fit this project. The app picks them for you.</p><div style="margin-top:16px">${use.map(row).join('')}</div>${rest.length ? `<details class="more" data-k="rest" style="margin-top:18px" ${open ? 'open' : ''}><summary>${plural(rest.length, 'other tool')}</summary>${rest.map(row).join('')}</details>` : ''}<p class="err" id="toolerr"></p><div class="foot"><button data-act="dlgclose">Close</button></div>`);
 }
 function onlineDialog() {
-  const o = S.care.online;
-  show(`<form data-form="online"><h2>Internet</h2><label class="check"><input type="checkbox" name="on" ${o.on ? 'checked' : ''}><span>Look things up online<br><span class="small mute">Claude, ChatGPT and Gemini search the web on your own plan. They are told to search with public words only, never with your code or keys. Off also stops the tests that ask online services.</span></span></label>
-  <h3 class="sect">Searches you want to be found with</h3><label class="field"><span>One per line, up to five</span><textarea name="words" rows="3" style="font-family:inherit" placeholder="dentist in Pune">${esc(o.words.join('\n'))}</textarea></label><p class="small mute" style="margin-top:6px">The SEO test then shows where the live site stands. This needs a search service below.</p>
-  <h3 class="sect">Search services, optional</h3><p class="small mute">They add search positions, and Firecrawl also reads pages that need JavaScript. Keys are kept in memory only, so you enter them again after a restart.</p>
-  ${o.services.map(x => `<div class="res"><span class="grow"><b>${esc(x.label)}</b><br><span class="small mute">${esc(x.does)}. ${esc(x.free)}.</span>${x.key_set ? '' : `<input class="other" type="password" autocomplete="new-password" name="${x.id}" aria-label="${esc(x.label)} key" placeholder="Paste the key">`}</span>${x.key_set ? `<span class="badge approved">Connected</span><button type="button" data-act="offservice" data-id="${x.id}">Disconnect</button>` : `<a class="btn" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Get a key</a>`}</div>`).join('')}
+  const o = S.care.online, old = $('#dlg form[data-form=online]'), typed = old && {on:old.on.checked, words:old.words.value}, bad = (S.svcAll || {}).error || {};
+  const svc = x => {
+    const on = x.key_set || x.signed_in, wait = S.svc === x.id;
+    return `<div class="res"><span class="grow"><b>${esc(x.label)}</b><br><span class="small mute">${esc(x.does)}</span>${bad[x.id] && !on && !wait ? `<br><span class="small err">${esc(bad[x.id])}</span>` : ''}${on || wait ? '' : `<details class="more" style="margin:6px 0 0"><summary class="small">${x.signin ? 'Use a key instead' : 'Enter a key'}</summary><input class="other" type="password" autocomplete="new-password" name="${x.id}" aria-label="${esc(x.label)} key" placeholder="Paste the key"><p class="small" style="margin-top:6px"><a href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Get a key</a></p></details>`}</span>${on ? `<button type="button" data-act="offservice" data-id="${x.id}">Disconnect</button>` : wait ? svcWaiting() : x.signin ? `<button type="button" data-act="svc" data-id="${x.id}">Sign in</button>` : ''}</div>`; };
+  show(`<form data-form="online"><h2>Internet search</h2><label class="check"><input type="checkbox" name="on" ${(typed ? typed.on : o.on) ? 'checked' : ''}><span>Look things up online<br><span class="small mute">With public words only, never with your code. Off also stops the tests that ask online services.</span></span></label>
+  <h3 class="sect">Extra search services, optional</h3>${o.services.map(svc).join('')}<p class="small mute">Kept until the app restarts.</p>
+  ${onlyCode() ? '' : '<h3 class="sect">Searches you want to be found with</h3>'}<label class="field" ${onlyCode() ? 'hidden' : ''}><span>One per line, up to five</span><textarea name="words" rows="3" style="font-family:inherit" placeholder="dentist in Pune">${esc(typed ? typed.words : o.words.join('\n'))}</textarea></label>
   <p class="err"></p><div class="foot"><button type="button" data-act="dlgclose">Cancel</button><button class="primary">Save</button></div></form>`);
+}
+/* ---------- signing in at a service, in its own tab */
+const svcWaiting = () => `<div class="wait"><span class="small working">Say yes in the other tab</span><span class="row">${S.svcUrl ? `<a class="small" href="${esc(S.svcUrl)}" target="_blank" rel="noopener noreferrer">Open it again</a>` : ''}<button type="button" class="plain" data-act="svcstop">Cancel</button></span></div>`;
+const svcDraw = () => { if ($('#accts')) accounts(); else if ($('#dlg').open && $('#dlg form[data-form=online]')) onlineDialog(); };
+async function svcWatch(k) {
+  while (S.svc === k) {
+    await new Promise(r => setTimeout(r, 1500)); if (S.svc !== k) return;
+    let g; try { g = await api('GET', '/api/service'); } catch { continue; }
+    S.svcAll = g; if (g.waiting === k) continue;
+    S.svc = null; if (g.on[k]) toast(k === 'openrouter' ? 'OpenRouter is connected.' : 'Connected.'); else if (g.error[k]) toast(g.error[k]);
+    if (k === 'openrouter') { const open = $('#accts'); await refresh(false); if (open && g.on[k]) { $('#dlg').close(); autoCheck(); return; } } else try { await loadCare(); } catch {}
+    svcDraw();
+  }
 }
 /* ---------- branches */
 async function branches() {
@@ -1284,7 +1312,7 @@ const HELP = {anthropic:'Get a key at console.anthropic.com. Leave the model emp
 const INSTALL = {claude_code:'npm install -g @anthropic-ai/claude-code', codex:CLI.codex.install, gemini:CLI.gemini.install};
 async function aiDialog() {
   try { takeState(await api('GET', '/api/state?fresh=1')); S.sign = await api('GET', '/api/signin'); signWatch(); } catch (e) { toast(e.message); return; }
-  S.keyOpen = S.ai.engine === 'api' && aiReady(); show('<div id="accts"></div>'); accounts();
+  S.keyOpen = S.ai.engine === 'api' && aiReady() && !S.ai.signed_in; show('<div id="accts"></div>'); accounts();
 }
 function signIn(k, info, ac) {
   const g = S.sign || {}, mine = g.kind === k, claude = k === 'claude_code', co = claude ? 'Claude' : 'ChatGPT';
@@ -1327,7 +1355,8 @@ function accounts() {
     ${row('codex', 'ChatGPT', S.cli.codex || {}, 'Your ChatGPT plan, through Codex.')}
     ${row('gemini', 'Gemini', S.cli.gemini || {}, 'Your Google account, through the Gemini command.', (S.cli.gemini || {}).installed && !S.cli.gemini.logged_in ? '<p class="small more-in">To sign in, run <code>gemini</code> in a terminal and choose Login with Google.</p>' : '')}
     <div class="acct"><div class="row"><div><b>Chat in your own AI app</b><p class="mute">Work from Claude or ChatGPT itself. Fixes come back here for review.</p></div><button data-act="connector">Set up</button></div></div>
-    <div class="acct"><div class="row"><div><b>API key</b><p class="mute">Anthropic, OpenAI, Grok, Gemini, OpenRouter or a model on this computer. Billed by the provider.</p></div>${on('api') ? '<span class="badge approved">In use</span>' + (a.api_key_set ? '<button class="plain" data-act="forgetkey">Remove key</button>' : '') : S.keyOpen ? '' : '<button data-act="keyopen">Enter key</button>'}</div>
+    <div class="acct"><div class="row"><div><b>OpenRouter</b><p class="mute">Many AI models with one sign-in. Billed by use.</p></div>${on('api') && a.signed_in ? '<span class="badge approved">In use</span><button class="plain" data-act="forgetkey">Disconnect</button>' : S.svc === 'openrouter' ? svcWaiting() : '<button data-act="svc" data-id="openrouter">Sign in</button>'}</div></div>
+    <div class="acct"><div class="row"><div><b>API key</b><p class="mute">For another provider, or a model on this computer. Billed by use.</p></div>${on('api') && !a.signed_in ? '<span class="badge approved">In use</span>' + (a.api_key_set ? '<button class="plain" data-act="forgetkey">Remove key</button>' : '') : S.keyOpen ? '' : '<button data-act="keyopen">Enter key</button>'}</div>
     ${S.keyOpen ? `<form data-form="ai"><label class="field"><span>Provider</span><select name="provider">${Object.entries(a.providers).map(([k, v]) => `<option value="${esc(k)}" ${k === a.provider ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}</select></label><p class="small mute" id="help" style="margin-top:6px"></p>${field('API key', 'api_key', `placeholder="${a.api_key_set ? 'Saved for this session. Type to replace it.' : 'Kept in memory only'}"`, 'password')}${field('Model', 'model', `value="${esc(a.model)}"`)}${field('Server address', 'base_url', `value="${esc(a.base_url)}" placeholder="http://127.0.0.1:11434/v1"`)}<p class="err"></p><button class="primary" style="margin-top:12px">Use this key</button></form>` : ''}</div>
     <p class="err" id="accterr"></p><label class="check"><input type="checkbox" id="auto" ${store.get('acf_auto_check') === '1' ? 'checked' : ''}><span>Start a check by itself when I add a project</span></label>
     <div class="foot"><button data-act="dlgclose">Close</button></div>`;
@@ -1344,10 +1373,24 @@ async function useEngine(k) {
   await api('POST', '/api/ai', body);
 }
 const acctErr = t => { const e = $('#accterr'); if (e) e.textContent = t; else if (t) toast(t); };
-function settings() {
-  const p = P(); if (!p) return;
-  show(`<h2>${esc(p.name)}</h2><dl class="facts" style="margin-top:14px"><dt>Code from</dt><dd>${esc(p.repo_url)}</dd>${p.branch ? `<dt>Branch</dt><dd>${esc(p.branch)}</dd>` : ''}<dt>Project ID</dt><dd class="mono">${esc(p.id)}</dd></dl>
-  <div class="row"><button data-act="connector">Use your own chat app</button><button data-act="askremove" ${busy(p) ? 'disabled' : ''}>Remove project</button></div><div class="foot"><button data-act="dlgclose">Close</button></div>`);
+async function settings() {
+  const p = P(); if (!p) return; if (p.status === 'ready' && !S.care) try { await loadCare(); } catch {}
+  const c = p.status === 'ready' && S.care, line = (name, val, act, label) => `<div class="res"><span class="grow"><b>${name}</b><br><span class="small mute">${val}</span></span><button data-act="${act}">${label}</button></div>`;
+  const sv = c ? c.online.services.filter(x => x.key_set || x.signed_in).map(x => x.label) : [];
+  show(`<h2>Project settings</h2><p class="mute cut">${esc(p.name)}, from ${esc(p.repo_url)}</p>
+  ${c ? `<h3 class="sect">Automatic</h3>
+  ${line('Regular tests', autoText(), 'schedule', autoOn() ? 'Change' : 'Turn on')}
+  <div class="res"><label class="check" style="margin:0;flex:1"><input type="checkbox" data-flag="auto" ${FLAGS.auto ? 'checked' : ''}><span><b>Prepare fixes right after a test</b><br><span class="small mute">Uses your AI plan. ${how() === 'instant' ? 'Fixes are made at once, as you chose.' : 'You say yes or no to each one.'}</span></span></label></div>
+  <h3 class="sect">Connections</h3>
+  ${line('Live address', c.site ? esc(c.site) : 'Where visitors find it. Not set.', 'site', c.site ? 'Change' : 'Set')}
+  ${line('Internet search', !c.online.on ? 'Off' : sv.length ? 'On, also through ' + esc(sv.join(', ')) : 'On', 'online', 'Change')}
+  ${onlyCode() ? '' : line('Numbers from Google', [c.keys.google && 'Google', c.keys.bing && 'Bing', c.web.file && 'Imported file'].filter(Boolean).join(', ') || 'Not connected', 'webdata', Object.keys(c.web).length ? 'Change' : 'Connect')}
+  ${line('Your own chat app', 'Work on this project from Claude or ChatGPT', 'connector', 'Set up')}
+  <h3 class="sect">Project</h3>
+  ${line('What the AI knows', c.brief ? `Saved ${when(c.brief.at)}` : 'Nothing saved yet', 'brief', 'Open')}` : ''}
+  ${line('Remove project', 'Deletes the app\u2019s copy. Your original stays.', 'askremove', 'Remove')}
+  <div class="foot"><button data-act="dlgclose">Close</button></div>`);
+  const rm = $('#dlg [data-act=askremove]'); if (rm) rm.disabled = busy(p);
 }
 async function connector() {
   show('<div id="conn"><p class="working">Checking</p></div>');
@@ -1393,6 +1436,7 @@ const ACT = {
   big() { $('#app').classList.toggle('big'); pane(); }, branches, online:onlineDialog,
   brpick:(id, b) => brDo({branch:id}, b, 'Switching'), brupdate:(_, b) => brDo({update:true}, b, 'Fetching'),
   async brgh(login, b) { b.disabled = true; b.textContent = 'Connecting'; try { await api('POST', '/api/github/use', {login}); } catch (e) { toast(e.message); } branches(); },
+  files() { if (paneIs('files')) ACT.closepane(); else openPane('files'); },
   toggle() { if (paneIs('details')) ACT.closepane(); else openPane(S.tab); },
   pvstart:async (_, b) => { b.disabled = true; try { await pvDo('start', {boot:(S.pv || {}).docker === 'stopped'}); } catch (e) { toast(e.message); b.disabled = false; } },
   pvstop:async (_, b) => { b.disabled = true; try { await pvDo('stop', {}); } catch (e) { toast(e.message); } }, pvlook:() => pvPoll(), pvreload:() => pvFrame(), pvset:() => pvSettings(),
@@ -1403,7 +1447,8 @@ const ACT = {
   see(id) { const f = S.fixes.find(f => f.id === +id); if (f && info(f).page) S.pvPath = info(f).page; S.pvBar = ''; openPane('preview'); if ((S.pv || {}).phase === 'running') { pv(); pvFrame(); } },
   target:id => targetDialog(id),
   skiptarget() { const f = $('#dlg form'); f.dataset.skip = '1'; f.noValidate = true; f.requestSubmit(); },
-  tab(id) { S.file = null; if (id === 'deploy') { const p = P(); if (backOn(p) && !S.deploying && passed(p) && upSince(p, partOf(p).last_deploy) && !published(p)) { S.part = S.part ? '' : 'back'; S.dep = null; depPoll(); } } const why = EMPTY[id] && EMPTY[id](); if (why) { S.note = why; id = 'tests'; } else S.note = ''; openPane(id); $('#pane [aria-selected=true]').focus(); },
+  alltests:id => careTry('alltests', {on:!!id}),
+  tab(id) { S.file = null; if (id === 'deploy') { const p = P(); if (backOn(p) && !S.deploying && passed(p) && upSince(p, partOf(p).last_deploy) && !published(p)) { S.part = S.part ? '' : 'back'; S.dep = null; depPoll(); } } const why = EMPTY[id] && EMPTY[id](); if (why) { S.note = why; id = 'tests'; } else S.note = ''; openPane(id); { const b = $('#pane [aria-selected=true]'); if (b) b.focus(); } },
   review() { toChat(); const r = $('#thread .review'); if (!r) { ACT.tab('fixes'); return; } const g = $('#log'); g.scrollTop += r.getBoundingClientRect().top - g.getBoundingClientRect().top - 12; const b = r.querySelector('[data-act=approve]'); if (b) b.focus({preventScroll:true}); },
   fxopen(id) { const now = document.querySelector(`.fxh[data-id="${id}"]`).getAttribute('aria-expanded') === 'true'; S.fxOpen = now ? 0 : +id; thread(); },
   askall() { S.confirm = 'all'; thread(); },
@@ -1415,7 +1460,13 @@ const ACT = {
   ask(id) { const [g, i] = id.split(':'); S.tray = false; tray(); send(g === 'idea' ? S.care.ideas[i].prompt : Object.values(PROMPTS)[g][i][1]); },
   dir(id) { if (!S.dirs.delete(id)) S.dirs.add(id); pane(true); const b = document.querySelector(`.dir[data-id="${CSS.escape(id)}"]`); if (b) b.focus({preventScroll:true}); },
   async runsched(kind) { $('#dlg').close(); toChat(); await careTry('runsched', {kind}); render(true); },
-  async offservice(k) { try { await care('online', {[k]:''}); onlineDialog(); } catch (e) { toast(e.message); } },
+  async offservice(k) { try { await api('POST', `/api/service/${k}/forget`, {}).catch(() => {}); await care('online', {[k]:''}); onlineDialog(); } catch (e) { toast(e.message); } },
+  async svc(k, b) {
+    b.disabled = true; const tab = window.open('', '_blank'); // opened during the click, or the browser blocks it
+    try { const g = await api('POST', `/api/service/${k}/start`, {}); S.svcAll = g; S.svc = k; S.svcUrl = g.authorize; if (tab) { tab.opener = null; tab.location.href = g.authorize; } svcDraw(); svcWatch(k); }
+    catch (e) { if (tab) tab.close(); b.disabled = false; toast(e.message); }
+  },
+  async svcstop() { const k = S.svc; S.svc = null; try { await api('POST', `/api/service/${k}/cancel`, {}); } catch {} svcDraw(); },
   show(id) { openPane('fixes'); const f = $('#fix' + id); if (!f) return; f.scrollIntoView({block:'start'}); const b = f.querySelector('.acts button'); if (b) b.focus({preventScroll:true}); },
   allfixes() { S.allFixes = true; thread(); },
   check:() => { S.tray = false; send('', true); },
@@ -1495,7 +1546,7 @@ document.addEventListener('change', e => {
   if (n === 'how') { FLAGS.fixes = e.target.value !== 'report'; store.set('acf_flags', JSON.stringify(FLAGS)); if (FLAGS.fixes) careTry('changes', {changes:e.target.value}); else if (S.care && S.care.changes === 'instant') careTry('changes', {changes:'ask'}); else redrawTray(); return; }
   if (e.target.dataset.tool) { care('tool', {tool:e.target.dataset.tool, on:e.target.checked}).then(toolsDialog).catch(x => { $('#toolerr').textContent = x.message; }); return; }
   if (/_every$/.test(n || '')) { const k = n.split('_')[0], f = e.target.form; f.querySelector(`[data-day=${k}]`).hidden = e.target.value !== 'week'; f.querySelectorAll(`[data-on=${k}]`).forEach(x => x.hidden = e.target.value === 'off'); }
-  if (e.target.id === 'runcode') store.set('acf_run_code', e.target.checked ? '1' : '0');
+  if (e.target.id === 'runcode') { store.set('acf_run_code', e.target.checked ? '1' : '0'); pane(true); const b = $('#runcode'); if (b) b.focus(); }
   if (e.target.name === 'source') { protoFields(); autoName(e.target.value === 'github' && S.repo ? S.repo.split('/')[1] : ''); $('#dlg .err').textContent = ''; }
   if (e.target.id === 'auto') store.set('acf_auto_check', e.target.checked ? '1' : '0');
   if (e.target.dataset.run) { const k = e.target.dataset.run; S.depOpt.run = e.target.checked ? [...S.depOpt.run, k] : S.depOpt.run.filter(x => x !== k); pane(true); const b = $(`#pane [data-run=${k}]`); if (b) b.focus(); return; }

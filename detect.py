@@ -572,3 +572,32 @@ def sides(root: Path) -> dict | None:
         return None
     first = lambda l, names: min(l, key=lambda a: (names.index(a) if a in names else 9, l.index(a)))  # noqa: E731
     return {"front": first(front, OFTEN_FRONT), "back": first(back, ("backend", "server", "api"))}
+
+
+PAGE = re.compile(r"\.(html?|vue|svelte|astro|jsx|tsx|ejs|pug|hbs|handlebars|twig|erb|haml|cshtml|jinja2?|njk|liquid|mustache)$|\.blade\.php$", re.I)
+NO_PAGE = re.compile(r"(^|/)(swagger[\w-]*|redoc|openapi|coverage|htmlcov|tests?|__tests__|spec|fixtures|examples?|e?mails?|mailers?|email-templates|reports?)/|(^|/)(swagger|redoc|openapi|e?mail)[\w.-]*\.\w+$", re.I)
+INLINE = re.compile(r"<!doctype html|<html[\s>]", re.I)
+
+
+def what(root: Path) -> str:
+    """What the project is for the person who uses it: a website ("site"), an API that only other programs talk to ("api"), both, or neither ("code")."""
+    if sides(root):
+        return "both"
+    at = ["."]
+    with contextlib.suppress(OSError):
+        at += [p.name for p in sorted(root.iterdir()) if p.is_dir() and not p.is_symlink() and p.name not in SKIP and p.name not in ("tests", "test", "docs", "examples", "vendor", "dist", "build")]
+    server = any(backend(root, a) for a in at)
+    php = False
+    for f in _files(root):
+        rel = f.relative_to(root).as_posix()
+        if NO_PAGE.search(rel) or server and rel.startswith("docs/"):
+            continue
+        if PAGE.search(rel):
+            return "site"
+        if f.suffix == ".php":
+            php = True
+        if f.suffix in (".php", ".py", ".js", ".mjs", ".cjs", ".ts", ".rb", ".go") and f.stat().st_size < 400_000 and INLINE.search(text(f)):
+            return "site"
+    if not server and any((root / a / b / "index.html").is_file() for a in at for b in ("dist", "build", "out")):
+        return "site"  # only what a build has made is kept
+    return "api" if server or php else "code"
